@@ -61,10 +61,15 @@ That's it! The agent will:
 2. **Add to Claude Desktop config:**
    
    ```python
+   from pathlib import Path
+   import sys
    from aw.util import claude_desktop_config
 
+   script = Path("~/mcp_download.py").expanduser()  # the file deploy_mcp.py wrote
+   if not script.is_file():
+       raise FileNotFoundError(f"Run scripts/deploy_mcp.py first: {script} does not exist")
    mcp = claude_desktop_config()
-   mcp["download"] = {"command": "python", "args": ["/absolute/path/to/mcp_download.py"]}
+   mcp["download"] = {"command": sys.executable, "args": [str(script)]}
    ```
 
 3. **Restart Claude Desktop**
