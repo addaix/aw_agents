@@ -256,15 +256,20 @@
 </span></code></pre></div>
 </div>
 <p>Save this as <code class="docutils literal notranslate"><span class="pre">mcp_download.py</span></code> or use the deployment script:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">python<span class="w"> </span>scripts/deploy_mcp.py<span class="w"> </span>DownloadAgent<span class="w"> </span>--output<span class="w"> </span>mcp_download.py
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">python<span class="w"> </span>scripts/deploy_mcp.py<span class="w"> </span>DownloadAgent<span class="w"> </span>--output<span class="w"> </span>~/mcp_download.py
 </span></code></pre></div>
 </div>
 <p><strong>Step 2: Configure Claude Desktop</strong></p>
 <p>Using <code class="docutils literal notranslate"><span class="pre">claude_desktop_config()</span></code>:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="kn">from</span><span class="w"> </span><span class="nn">aw.util</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_desktop_config</span>
-</span><span id="line-2">
-</span><span id="line-3"><span class="n">mcp</span> <span class="o">=</span> <span class="n">claude_desktop_config</span><span class="p">()</span>
-</span><span id="line-4"><span class="n">mcp</span><span class="p">[</span><span class="s2">"download"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"command"</span><span class="p">:</span> <span class="s2">"python"</span><span class="p">,</span> <span class="s2">"args"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"/absolute/path/to/mcp_download.py"</span><span class="p">]}</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+</span><span id="line-2"><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+</span><span id="line-3"><span class="kn">from</span><span class="w"> </span><span class="nn">aw.util</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_desktop_config</span>
+</span><span id="line-4">
+</span><span id="line-5"><span class="n">script</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s2">"~/mcp_download.py"</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>  <span class="c1"># the file deploy_mcp.py wrote</span>
+</span><span id="line-6"><span class="k">if</span> <span class="ow">not</span> <span class="n">script</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+</span><span id="line-7">    <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Run scripts/deploy_mcp.py first: </span><span class="si">{</span><span class="n">script</span><span class="si">}</span><span class="s2"> does not exist"</span><span class="p">)</span>
+</span><span id="line-8"><span class="n">mcp</span> <span class="o">=</span> <span class="n">claude_desktop_config</span><span class="p">()</span>
+</span><span id="line-9"><span class="n">mcp</span><span class="p">[</span><span class="s2">"download"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"command"</span><span class="p">:</span> <span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">,</span> <span class="s2">"args"</span><span class="p">:</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">script</span><span class="p">)]}</span>
 </span></code></pre></div>
 </div>
 <p>Or manually edit the config file:</p>
@@ -604,10 +609,15 @@
 </div>
 </li>
 <li><p>Add to Claude Desktop config using <code class="docutils literal notranslate"><span class="pre">claude_desktop_config()</span></code>:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="kn">from</span><span class="w"> </span><span class="nn">aw.util</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_desktop_config</span>
-</span><span id="line-2">
-</span><span id="line-3"><span class="n">mcp</span> <span class="o">=</span> <span class="n">claude_desktop_config</span><span class="p">()</span>
-</span><span id="line-4"><span class="n">mcp</span><span class="p">[</span><span class="s2">"download"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"command"</span><span class="p">:</span> <span class="s2">"python"</span><span class="p">,</span> <span class="s2">"args"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"/absolute/path/to/mcp_download.py"</span><span class="p">]}</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+</span><span id="line-2"><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+</span><span id="line-3"><span class="kn">from</span><span class="w"> </span><span class="nn">aw.util</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_desktop_config</span>
+</span><span id="line-4">
+</span><span id="line-5"><span class="n">script</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s2">"~/mcp_download.py"</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>  <span class="c1"># the file deploy_mcp.py wrote</span>
+</span><span id="line-6"><span class="k">if</span> <span class="ow">not</span> <span class="n">script</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+</span><span id="line-7">    <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Run scripts/deploy_mcp.py first: </span><span class="si">{</span><span class="n">script</span><span class="si">}</span><span class="s2"> does not exist"</span><span class="p">)</span>
+</span><span id="line-8"><span class="n">mcp</span> <span class="o">=</span> <span class="n">claude_desktop_config</span><span class="p">()</span>
+</span><span id="line-9"><span class="n">mcp</span><span class="p">[</span><span class="s2">"download"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"command"</span><span class="p">:</span> <span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">,</span> <span class="s2">"args"</span><span class="p">:</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">script</span><span class="p">)]}</span>
 </span></code></pre></div>
 </div>
 </li>
@@ -848,7 +858,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-11-24 05:06 UTC from <a href="https://github.com/addaix/aw_agents/commit/59c2e56e5f6dd453eeae5c368f34eaa742f06223">59c2e56</a> (main) · aw_agents 0.1.7 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-14 17:24 UTC from <a href="https://github.com/addaix/aw_agents/commit/5b62a132eaa7186b05188b7f6bc51b507cbee245">5b62a13</a> (main) · aw_agents 0.1.8 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -912,7 +922,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=ca7ad2ea"></script>
+<script src="_static/documentation_options.js?v=22607128"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>

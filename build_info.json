@@ -1,36 +1,36 @@
 {
   "schema_version": 1,
-  "built_at": "2026-11-24T05:06:15Z",
+  "built_at": "2026-12-14T17:24:07Z",
   "package": {
     "name": "aw_agents",
-    "version": "0.1.7",
+    "version": "0.1.8",
     "display_name": "aw_agents",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "59c2e56e5f6dd453eeae5c368f34eaa742f06223",
-    "short_commit": "59c2e56",
+    "commit": "5b62a132eaa7186b05188b7f6bc51b507cbee245",
+    "short_commit": "5b62a13",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/aw_agents",
-    "commit_url": "https://github.com/addaix/aw_agents/commit/59c2e56e5f6dd453eeae5c368f34eaa742f06223",
+    "commit_url": "https://github.com/addaix/aw_agents/commit/5b62a132eaa7186b05188b7f6bc51b507cbee245",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/aw_agents",
-    "sha": "59c2e56e5f6dd453eeae5c368f34eaa742f06223",
+    "sha": "5b62a132eaa7186b05188b7f6bc51b507cbee245",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "45330665415",
-    "run_url": "https://github.com/addaix/aw_agents/actions/runs/45330665415",
+    "run_id": "49346699944",
+    "run_url": "https://github.com/addaix/aw_agents/actions/runs/49346699944",
     "server_url": "https://github.com"
   },
   "tools": {
-    "epythet": "0.2.25",
+    "epythet": "0.2.26",
     "sphinx": "9.1.1",
     "docutils": "0.22.4",
     "python": "3.12.16"
@@ -60,16 +60,16 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.8",
+    "latest": "0.1.9",
     "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/aw_agents && cd aw_agents\ngit checkout 59c2e56e5f6dd453eeae5c368f34eaa742f06223\npip install \"epythet==0.2.25\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/aw_agents && cd aw_agents\ngit checkout 5b62a132eaa7186b05188b7f6bc51b507cbee245\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": false,
     "notes": [
-      "The documented version (0.1.7) is behind the latest release on PyPI (0.1.8): `pip install aw_agents` gives newer code than these docs describe."
+      "The documented version (0.1.8) is behind the latest release on PyPI (0.1.9): `pip install aw_agents` gives newer code than these docs describe."
     ]
   }
 }

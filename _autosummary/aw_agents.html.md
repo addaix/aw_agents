@@ -155,7 +155,7 @@ Run the MCP server over stdio (awaitable).
 
 Run the MCP server over stdio (blocking).
 
-### *class* aw_agents.OpenAPIAdapter(agent, , title='AI Agent API', description='AI Agent exposed via OpenAPI', version='1.0.0', server_url=None)
+### *class* aw_agents.OpenAPIAdapter(agent, `*`, title='AI Agent API', description='AI Agent exposed via OpenAPI', version='1.0.0', server_url=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -205,7 +205,7 @@ Convert to dictionary format.
 * **Return type:**
   [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### aw_agents.create_api_server_script(agent_class, output_path, , default_port=8000)
+### aw_agents.create_api_server_script(agent_class, output_path, `*`, default_port=8000)
 
 Generate an API server script for an agent.
 

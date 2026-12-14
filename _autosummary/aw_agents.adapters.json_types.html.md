@@ -22,7 +22,7 @@ every surface: a value any listed type accepts is accepted.
 
 JSON-schema `type` name -> the Python type pydantic turns back into that type.
 
-### aw_agents.adapters.json_types.annotation_from_json_type(json_type, , items=None, unknown=typing.Any)
+### aw_agents.adapters.json_types.annotation_from_json_type(json_type, `*`, items=None, unknown=typing.Any)
 
 The annotation for a JSON-schema `type` (one name or a list of names).
 

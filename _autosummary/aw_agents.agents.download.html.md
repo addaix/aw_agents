@@ -54,7 +54,7 @@ Return tool definitions for this agent.
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### *class* aw_agents.agents.download.DownloadEngine(default_download_dir=None, , user_agent='DownloadAgent/1.0', timeout=30, max_redirects=5, extension_router=None)
+### *class* aw_agents.agents.download.DownloadEngine(default_download_dir=None, `*`, user_agent='DownloadAgent/1.0', timeout=30, max_redirects=5, extension_router=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -65,7 +65,7 @@ Core download engine with smart link handling and context-aware naming.
 >>> # engine.download("https://example.com/paper.pdf", context="Important ML Paper")
 ```
 
-#### download(url, , context=None, download_dir=None, filename=None, force_redownload=False)
+#### download(url, `*`, context=None, download_dir=None, filename=None, force_redownload=False)
 
 Download content from a URL with smart handling.
 
@@ -91,7 +91,7 @@ Download content from a URL with smart handling.
 >>> # print(result['path'])
 ```
 
-#### download_multiple(urls, , contexts=None, download_dir=None)
+#### download_multiple(urls, `*`, contexts=None, download_dir=None)
 
 Download multiple URLs.
 
@@ -104,7 +104,7 @@ Download multiple URLs.
 * **Returns:**
   List of result dictionaries (one per URL)
 
-### aw_agents.agents.download.download_content(url, , context=None, download_dir=None)
+### aw_agents.agents.download.download_content(url, `*`, context=None, download_dir=None)
 
 Convenience function to download a single URL and return the path.
 

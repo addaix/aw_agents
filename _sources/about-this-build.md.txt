@@ -5,19 +5,19 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-11-24 05:06 UTC** from commit <a href="https://github.com/addaix/aw_agents/commit/59c2e56e5f6dd453eeae5c368f34eaa742f06223"><code>59c2e56</code></a> on branch <code>main</code>, for **aw&#95;agents 0.1.7** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-14 17:24 UTC** from commit <a href="https://github.com/addaix/aw_agents/commit/5b62a132eaa7186b05188b7f6bc51b507cbee245"><code>5b62a13</code></a> on branch <code>main</code>, for **aw&#95;agents 0.1.8** (from <code>pyproject.toml</code>).
 
 :::{warning}
 The documentation and the package may be misaligned:
 
-- The documented version (0.1.7) is behind the latest release on PyPI (0.1.8): `pip install aw_agents` gives newer code than these docs describe.
+- The documented version (0.1.8) is behind the latest release on PyPI (0.1.9): `pip install aw_agents` gives newer code than these docs describe.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/addaix/aw_agents/commit/59c2e56e5f6dd453eeae5c368f34eaa742f06223"><code>59c2e56e5f6dd453eeae5c368f34eaa742f06223</code></a> |
+| Commit | <a href="https://github.com/addaix/aw_agents/commit/5b62a132eaa7186b05188b7f6bc51b507cbee245"><code>5b62a132eaa7186b05188b7f6bc51b507cbee245</code></a> |
 | Branch | <code>main</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -28,15 +28,15 @@ The documentation and the package may be misaligned:
 | | |
 |---|---|
 | Repository | <code>addaix/aw&#95;agents</code> |
-| Run | <a href="https://github.com/addaix/aw_agents/actions/runs/45330665415">45330665415</a> |
+| Run | <a href="https://github.com/addaix/aw_agents/actions/runs/49346699944">49346699944</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>59c2e56e5f6dd453eeae5c368f34eaa742f06223</code> (in the history of the built commit) |
+| Event commit | <code>5b62a132eaa7186b05188b7f6bc51b507cbee245</code> (in the history of the built commit) |
 
 ## Tools
 
 | | |
 |---|---|
-| epythet | 0.2.25 |
+| epythet | 0.2.26 |
 | Sphinx | 9.1.1 |
 | docutils | 0.22.4 |
 | Python | 3.12.16 |
@@ -55,14 +55,14 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/aw_agents/0.1.8/">0.1.8</a>, newer than the documented version (0.1.7).
+Latest release: <a href="https://pypi.org/project/aw_agents/0.1.9/">0.1.9</a>, newer than the documented version (0.1.8).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/aw_agents && cd aw_agents
-git checkout 59c2e56e5f6dd453eeae5c368f34eaa742f06223
-pip install "epythet==0.2.25"
+git checkout 5b62a132eaa7186b05188b7f6bc51b507cbee245
+pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 
