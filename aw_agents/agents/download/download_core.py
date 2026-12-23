@@ -8,6 +8,7 @@ This agent can download content from URLs with special handling for:
 - Context-aware file naming based on conversation context
 """
 
+from email.message import Message
 from pathlib import Path
 from typing import Optional, Union, List, Dict, Any, TYPE_CHECKING
 from functools import partial
@@ -17,7 +18,7 @@ import re
 
 import requests
 from bs4 import BeautifulSoup
-from graze import graze
+from graze import clean_filename, graze
 
 # Import routing from aw package
 if TYPE_CHECKING:
@@ -35,8 +36,22 @@ except ImportError:
 PLACEHOLDER_EXTENSIONS = {".bin", ".tmp", ".dat", ".download"}
 
 
+# A longer header names no file: real ones are far shorter, and parsing slows with length.
+MAX_CONTENT_DISPOSITION_CHARS = 4096
+MAX_FILENAME_BYTES = 255  # what most file systems store
+
+
+# One or two plain, short suffixes, such as '.pdf' or '.tar.gz'.
+_EXTENSION_RE = re.compile(r"(?:\.[A-Za-z0-9_+-]{1,16}){1,2}")
+
+
 def _normalize_extension(extension: Optional[str]) -> Optional[str]:
-    """Return a cleaned extension or None if it's unusable."""
+    """
+    Return a cleaned extension or None if it's unusable.
+
+    >>> _normalize_extension('pdf'), _normalize_extension('.bin'), _normalize_extension('.a:b')
+    ('.pdf', None, None)
+    """
 
     if not extension:
         return None
@@ -47,7 +62,7 @@ def _normalize_extension(extension: Optional[str]) -> Optional[str]:
     if extension.lower() in PLACEHOLDER_EXTENSIONS:
         return None
 
-    return extension
+    return extension if _EXTENSION_RE.fullmatch(extension) else None
 
 
 def _get_home_downloads() -> Path:
@@ -57,21 +72,78 @@ def _get_home_downloads() -> Path:
 
 def _sanitize_filename(name: str, max_length: int = 200) -> str:
     """
-    Sanitize a string to be a valid filename.
+    Sanitize a string to be a valid filename, never a hidden one.
 
-    >>> _sanitize_filename("My Document")
-    'My_Document'
+    >>> _sanitize_filename("My Document"), _sanitize_filename(".config")
+    ('My_Document', 'config')
     """
     # Replace invalid characters with underscores
     name = re.sub(r'[<>:"/\\|?*]', "_", name)
     # Replace multiple spaces/underscores with single underscore
     name = re.sub(r"[\s_]+", "_", name)
-    # Remove leading/trailing underscores
-    name = name.strip("_")
+    # Remove leading/trailing underscores, and leading dots
+    name = name.lstrip("._").rstrip("_")
     # Limit length
     if len(name) > max_length:
         name = name[:max_length]
     return name
+
+
+def _clean_last_part(name: str) -> str:
+    """
+    The last part of a name that comes from outside, as a valid filename or ''.
+
+    >>> _clean_last_part('../a/My Report.pdf'), _clean_last_part('..')
+    ('My_Report.pdf', '')
+    """
+    return _sanitize_filename(clean_filename(name), max_length=MAX_FILENAME_BYTES)
+
+
+def _filename_from_content_disposition(content_disposition: str) -> str:
+    """
+    The file name a server suggests, as a clean last part; '' when it gives none.
+
+    >>> _filename_from_content_disposition('attachment; filename="a/My Report.pdf"')
+    'My_Report.pdf'
+    >>> _filename_from_content_disposition("attachment; filename*=UTF-8''r%C3%A9sum%C3%A9.pdf")
+    'résumé.pdf'
+    >>> _filename_from_content_disposition('inline')
+    ''
+    """
+    if len(content_disposition) > MAX_CONTENT_DISPOSITION_CHARS:
+        return ""
+    header = Message()
+    header["Content-Disposition"] = content_disposition
+    return _clean_last_part(header.get_filename() or "")
+
+
+def _shorten_filename(name: str, max_bytes: int = MAX_FILENAME_BYTES) -> str:
+    """
+    Cut a name to what a file system stores, keeping its extension.
+
+    >>> _shorten_filename('abcdef.pdf', 8), _shorten_filename('éé.pdf', 7)
+    ('abcd.pdf', 'é.pdf')
+    """
+    extension = _normalize_extension(Path(name).suffix) or ""
+    stem = name.removesuffix(extension).encode()
+    return stem[: max_bytes - len(extension)].decode(errors="ignore") + extension
+
+
+def _path_inside(folder: Path, filename: str) -> Path:
+    """
+    The path of `filename` in `folder`; raises if it is outside, links followed.
+
+    >>> _path_inside(Path("downloads"), "../x.pdf")
+    Traceback (most recent call last):
+      ...
+    ValueError: The file name '../x.pdf' leads outside the download folder
+    """
+    path = folder / filename
+    if not path.resolve().is_relative_to(folder.resolve()):
+        raise ValueError(
+            f"The file name {filename!r} leads outside the download folder"
+        )
+    return path
 
 
 def _infer_extension_from_content_type(content_type: str) -> str:
@@ -316,30 +388,27 @@ class DownloadEngine:
         3. URL path
         4. Fallback to URL-based name
 
+        The server's name is reduced to its last part and cleaned.
         Extension detection uses ExtensionRouter (if available) for smart routing.
         """
-        filename = None
         extension = None
-
-        # Try Content-Disposition header first (may have complete filename)
+        server_filename = ""
         if response:
-            content_disp = response.headers.get("content-disposition", "")
-            if "filename=" in content_disp:
-                match = re.search(r'filename="?([^"]+)"?', content_disp)
-                if match:
-                    filename = match.group(1)
-                    # If Content-Disposition provides complete filename, use it
-                    return filename
+            server_filename = _filename_from_content_disposition(
+                response.headers.get("content-disposition", "")
+            )
 
         # Use context if provided
-        if context and not filename:
-            filename = _sanitize_filename(context)
+        filename = _sanitize_filename(context) if context else ""
+
+        # The server's name is complete (it has its extension)
+        if server_filename and not filename:
+            return server_filename
 
         # Fall back to URL path
         if not filename:
             path = urlparse(url).path
-            filename = Path(path).stem or "download"
-            filename = _sanitize_filename(filename)
+            filename = Path(_clean_last_part(path.rstrip("/"))).stem or "download"
 
         # Determine extension using router
         if self.extension_router:
@@ -375,7 +444,11 @@ class DownloadEngine:
 
         if not extension:
             url_ext = Path(urlparse(url).path).suffix
-            extension = _normalize_extension(url_ext) or ".bin"
+            extension = (
+                _normalize_extension(url_ext)
+                or _normalize_extension(Path(server_filename).suffix)
+                or ".bin"
+            )
 
         # Combine filename and extension
         if not filename.endswith(extension):
@@ -463,7 +536,8 @@ class DownloadEngine:
         if not can_replace:
             return filename, None
 
-        new_filename = f"{Path(filename).stem}{detected_extension}"
+        path = Path(filename)
+        new_filename = str(path.with_name(f"{path.stem}{detected_extension}"))
         content_type = response.headers.get("content-type") if response else None
         warning = (
             "Adjusted filename extension to match detected content type"
@@ -487,7 +561,8 @@ class DownloadEngine:
             url: URL to download from
             context: Context about the content (used for filename generation)
             download_dir: Directory to download to (default: self.default_download_dir)
-            filename: Override automatic filename generation
+            filename: Override automatic filename generation (a name inside
+                the download folder; a subfolder in it must exist)
             force_redownload: Force re-download even if cached
 
         Returns:
@@ -531,9 +606,6 @@ class DownloadEngine:
 
         # Download using graze
         try:
-            # Use graze to download and cache
-            file_path = target_dir / filename
-
             # Download
             response = self.session.get(final_url, timeout=self.timeout, stream=True)
             response.raise_for_status()
@@ -551,7 +623,9 @@ class DownloadEngine:
             if extension_warning:
                 warnings.append(extension_warning)
 
-            file_path = target_dir / filename
+            if not user_provided_filename:
+                filename = _shorten_filename(filename)
+            file_path = _path_inside(target_dir, filename)
 
             with open(file_path, "wb") as f:
                 if first_chunk:
