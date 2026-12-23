@@ -85,7 +85,8 @@ class DownloadAgent(AgentBase):
                         },
                         "filename": {
                             "type": "string",
-                            "description": "Optional: Override automatic filename generation",
+                            "description": "Optional: Override automatic filename generation "
+                            "(a name inside the download folder)",
                         },
                     },
                     required=["url"],
