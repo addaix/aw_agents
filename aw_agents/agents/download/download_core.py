@@ -18,7 +18,7 @@ import itertools
 import mimetypes
 import os
 import re
-import shutil
+import stat
 import tempfile
 
 import requests
@@ -167,10 +167,10 @@ def _same_content(content: Path, path: Path) -> bool:
         return False
 
 
-def _claim_path(path: Path, content: Path) -> tuple[Path, bool]:
+def _claim_path(path: Path, content: Path) -> tuple[Path, Optional[int]]:
     """
     `path`, or else its first numbered variant, that is free or already holds `content`;
-    and whether it was free.
+    and the mode of the file made for a free one, else None.
 
     A free one is created at once, empty, so that no other download takes it.
     """
@@ -179,8 +179,8 @@ def _claim_path(path: Path, content: Path) -> tuple[Path, bool]:
         if number > 1:
             candidate = path.with_name(_numbered(path.name, number))
         try:
-            candidate.open("x").close()
-            return candidate, True
+            with candidate.open("x") as f:
+                return candidate, os.fstat(f.fileno()).st_mode
         except FileExistsError:
             pass
         except PermissionError:
@@ -188,13 +188,16 @@ def _claim_path(path: Path, content: Path) -> tuple[Path, bool]:
                 raise
             # a folder with that name, on Windows
         if _same_content(content, candidate):
-            return candidate, False
+            return candidate, None
 
 
-def _save(chunks: Iterable[bytes], path: Path, *, overwrite: bool = False) -> Path:
+def _save(
+    chunks: Iterable[bytes], path: Path, *, overwrite: bool = False
+) -> tuple[Path, bool]:
     """
-    Write `chunks` to a file and return its path: `path`, or a numbered variant of it
-    when another file is there, unless `overwrite`.
+    Write `chunks` to a file. Returns its path: `path`, or a numbered variant of it when
+    another file is there, unless `overwrite`; and whether it was written: a file that
+    already holds the content is left as it is.
 
     The file gets its content once it is complete: a failure leaves nothing behind.
     """
@@ -207,18 +210,20 @@ def _save(chunks: Iterable[bytes], path: Path, *, overwrite: bool = False) -> Pa
                 f.write(chunk)
         if overwrite:
             created = not path.exists()
-            path.open("ab").close()  # raises when the file may not be written
+            with path.open("ab") as f:  # raises when the file may not be written
+                mode = os.fstat(f.fileno()).st_mode
         else:
-            path, created = _claim_path(path, part)
-        if overwrite or created:
-            shutil.copymode(path, part)
+            path, mode = _claim_path(path, part)
+            created = mode is not None
+        if mode is not None:
+            part.chmod(stat.S_IMODE(mode))
             os.replace(part, path.resolve())
             created = False
     finally:
         part.unlink(missing_ok=True)
         if created:
             path.resolve().unlink(missing_ok=True)
-    return path
+    return path, mode is not None
 
 
 def _is_plain(name: Union[str, Path]) -> bool:
@@ -227,12 +232,15 @@ def _is_plain(name: Union[str, Path]) -> bool:
 
     >>> _is_plain("papers/new"), _is_plain("*.pdf")
     (True, True)
+    >>> _is_plain("1:1 notes.csv")  # on Windows, the disk "1:"
+    True
     >>> [_is_plain(x) for x in ("a/../b", "/etc", "~/x", "C:x", r"\\\\host\\share")]
     [False, False, False, False, False]
     """
-    path = PureWindowsPath(name)  # reads both kinds of separator
     if os.name == "nt" and ":" in str(name):  # there, it names a stream of a file
         return False
+    name = re.sub(r"^[^A-Za-z/\\]:", "_", str(name))  # "1:" is no disk elsewhere
+    path = PureWindowsPath(name)  # reads both kinds of separator
     return not (path.anchor or ".." in path.parts or path.parts[:1] == ("~",))
 
 
@@ -714,8 +722,9 @@ class DownloadEngine:
             download_dir: Directory to download to (default: self.default_download_dir)
             filename: Override automatic filename generation (a name inside
                 the download folder; a subfolder in it must exist)
-            force_redownload: Write over a file that already has the name. By
-                default that file is left, and this one gets a number (`x_2.pdf`)
+            force_redownload: Replace a file that already has the name. A new file takes
+                its place once it is complete; nothing is written into the old one. By
+                default the old file is left, and this one gets a number (`x_2.pdf`)
 
         Returns:
             Dictionary with:
@@ -742,8 +751,6 @@ class DownloadEngine:
         if warning:
             warnings.append(warning)
 
-        target_dir.mkdir(parents=True, exist_ok=True)
-
         # Generate filename if not provided
         user_provided_filename = filename is not None
         if not filename:
@@ -755,8 +762,9 @@ class DownloadEngine:
                 filename = self._generate_filename(final_url, context, None)
 
         try:
-            if user_provided_filename:  # as given: an extension may be added below
-                _path_inside(target_dir, filename)
+            # Before an extension is added: "..", with one, would be a file name
+            if user_provided_filename and Path(filename).name in ("", ".."):
+                raise ValueError(f"{str(filename)!r} is a folder, not a file name")
 
             # Download
             response = self.session.get(final_url, timeout=self.timeout, stream=True)
@@ -778,14 +786,16 @@ class DownloadEngine:
             if not user_provided_filename:
                 filename = _shorten_filename(filename)
             named_path = _path_inside(target_dir, filename)
-            file_path = _save(
+            target_dir.mkdir(parents=True, exist_ok=True)
+            file_path, written = _save(
                 itertools.chain([first_chunk], chunk_iter),
                 named_path,
                 overwrite=force_redownload,
             )
             if file_path != named_path:
+                done = "Saved as" if written else "Already there as"
                 warnings.append(
-                    f"Saved as {file_path.name}: another {named_path.name} was there"
+                    f"{done} {file_path.name}: another {named_path.name} was there"
                 )
 
             metadata = {

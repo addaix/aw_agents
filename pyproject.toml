@@ -35,6 +35,7 @@ classifiers = [
 ]
 dependencies = [
     "requests>=2.31.0",
+    "urllib3>=2",  # notices an answer that is cut short
     "beautifulsoup4>=4.12.0",
     "graze>=0.1.61",  # clean_filename
     "aw>=0.1.0",
