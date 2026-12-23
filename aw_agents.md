@@ -1,4 +1,4 @@
-> built 2026-12-14 17:24 UTC from 5b62a13 (main) · aw_agents 0.1.8. Details: build_info.json
+> built 2026-12-23 02:36 UTC from 1ec7b33 (main) · aw_agents 0.1.9. Details: build_info.json
 
 # index.html.md
 
@@ -21,9 +21,9 @@
 
 ## Documentation
 
-- 📚 **[Quick Usage Guide]()** - Simplest way to run agents
+- 📚 **[Quick Usage Guide](USAGE.md)** - Simplest way to run agents
 - 📖 **[This README]()** - Comprehensive documentation
-- 💻 **[Examples]()** - Code examples
+- 💻 **[Examples](examples.py)** - Code examples
 
 ## Installation
 
@@ -505,7 +505,7 @@ custom_router = router.with_prepended_strategy(detect_special)
 engine = DownloadEngine(extension_router=custom_router)
 ```
 
-See [EXTENSION_ROUTING_SUMMARY.md]() for details.
+See [EXTENSION_ROUTING_SUMMARY.md](EXTENSION_ROUTING_SUMMARY.md) for details.
 
 ## Integration Guides
 
@@ -1428,7 +1428,8 @@ Download content from a URL with smart handling.
   * **url** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – URL to download from
   * **context** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Context about the content (used for filename generation)
   * **download_dir** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path), [`None`](https://docs.python.org/3/builtins/constants.html#None)]) – Directory to download to (default: self.default_download_dir)
-  * **filename** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Override automatic filename generation
+  * **filename** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Override automatic filename generation (a name inside
+    the download folder; a subfolder in it must exist)
   * **force_redownload** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Force re-download even if cached
 * **Returns:**
   - ‘path’: Path to downloaded file
@@ -1586,7 +1587,8 @@ Download content from a URL with smart handling.
   * **url** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – URL to download from
   * **context** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Context about the content (used for filename generation)
   * **download_dir** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path), [`None`](https://docs.python.org/3/builtins/constants.html#None)]) – Directory to download to (default: self.default_download_dir)
-  * **filename** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Override automatic filename generation
+  * **filename** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Override automatic filename generation (a name inside
+    the download folder; a subfolder in it must exist)
   * **force_redownload** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Force re-download even if cached
 * **Returns:**
   - ‘path’: Path to downloaded file
@@ -1803,18 +1805,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-14 17:24 UTC** from commit 5b62a13 on branch main, for **aw_agents 0.1.8** (from pyproject.toml).
+This documentation was built on **2026-12-23 02:36 UTC** from commit 1ec7b33 on branch main, for **aw_agents 0.1.9** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.1.8) is behind the latest release on PyPI (0.1.9): `pip install aw_agents` gives newer code than these docs describe.
+- The documented version (0.1.9) is behind the latest release on PyPI (0.1.10): `pip install aw_agents` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 5b62a132eaa7186b05188b7f6bc51b507cbee245 |
+| Commit              | 1ec7b33571a8dd596b8e1fd4a183ac37c58fbc7b |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -1825,9 +1827,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/aw_agents                                                              |
-| Run          | 49346699944                                                                   |
+| Run          | 51229269494                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 5b62a132eaa7186b05188b7f6bc51b507cbee245 (in the history of the built commit) |
+| Event commit | 1ec7b33571a8dd596b8e1fd4a183ac37c58fbc7b (in the history of the built commit) |
 
 ## Tools
 
@@ -1852,13 +1854,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.1.9, newer than the documented version (0.1.8).
+Latest release: 0.1.10, newer than the documented version (0.1.9).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/aw_agents && cd aw_agents
-git checkout 5b62a132eaa7186b05188b7f6bc51b507cbee245
+git checkout 1ec7b33571a8dd596b8e1fd4a183ac37c58fbc7b
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

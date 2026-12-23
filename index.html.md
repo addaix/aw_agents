@@ -17,9 +17,9 @@
 
 ## Documentation
 
-- 📚 **[Quick Usage Guide]()** - Simplest way to run agents
+- 📚 **[Quick Usage Guide](USAGE.md)** - Simplest way to run agents
 - 📖 **[This README]()** - Comprehensive documentation
-- 💻 **[Examples]()** - Code examples
+- 💻 **[Examples](examples.py)** - Code examples
 
 ## Installation
 
@@ -501,7 +501,7 @@ custom_router = router.with_prepended_strategy(detect_special)
 engine = DownloadEngine(extension_router=custom_router)
 ```
 
-See [EXTENSION_ROUTING_SUMMARY.md]() for details.
+See [EXTENSION_ROUTING_SUMMARY.md](EXTENSION_ROUTING_SUMMARY.md) for details.
 
 ## Integration Guides
 
