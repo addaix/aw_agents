@@ -229,6 +229,118 @@ def test_a_link_with_the_name_is_kept(server, engine, tmp_path):
     assert (tmp_path / 'data.csv').is_symlink()
 
 
+@pytest.mark.skipif(os.name == 'nt', reason='symbolic links need a right there')
+def test_only_the_final_name_is_checked_for_a_link(server, engine, tmp_path):
+    folder = tmp_path / 'in'
+    folder.mkdir()
+    (folder / 'rep').symlink_to(tmp_path / 'elsewhere')
+    result = engine.download(server.url('/a/data.csv'), filename='rep', download_dir=folder)
+    assert Path(result['path']) == folder / 'rep.csv'
+    (folder / 'out.csv').symlink_to(tmp_path / 'elsewhere')
+    with pytest.raises(RuntimeError, match='outside the download folder'):
+        engine.download(server.url('/a/data.csv'), filename='out', download_dir=folder)
+    assert not (tmp_path / 'elsewhere').exists()
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='symbolic links need a right there')
+def test_a_forced_download_that_fails_leaves_a_dangling_link(
+    server, engine, tmp_path, monkeypatch
+):
+    def _refuse(*args):
+        raise PermissionError('in use')
+
+    (tmp_path / 'data.csv').symlink_to(tmp_path / 'not_there')
+    monkeypatch.setattr(download_core.os, 'replace', _refuse)
+    with pytest.raises(RuntimeError):
+        engine.download(server.url('/a/data.csv'), force_redownload=True)
+    assert (tmp_path / 'data.csv').is_symlink()
+    assert not (tmp_path / 'not_there').exists()
+
+
+def test_a_claimed_name_that_disappears_costs_nothing(tmp_path, monkeypatch):
+    claim = download_core._claim_path
+
+    def _gone_at_once(path, content):
+        claimed, mode = claim(path, content)
+        claimed.unlink()
+        return claimed, mode
+
+    monkeypatch.setattr(download_core, '_claim_path', _gone_at_once)
+    path, written = download_core._save([b'new'], tmp_path / 'data.csv')
+    assert written and _contents(tmp_path) == {'data.csv': b'new'}
+
+    monkeypatch.setattr(download_core.os, 'replace', lambda *_: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        download_core._save([b'other'], tmp_path / 'more.csv')
+    assert _contents(tmp_path) == {'data.csv': b'new'}
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='symbolic links need a right there')
+def test_the_file_a_link_leads_to_at_the_end_is_replaced(tmp_path):
+    link, old, new = (tmp_path / name for name in ('data.csv', 'v1', 'v2'))
+    old.write_bytes(b'1')
+    new.write_bytes(b'2')
+    link.symlink_to(old)
+
+    def _body():
+        yield b'fresh'
+        link.unlink()
+        link.symlink_to(new)
+
+    assert download_core._save(_body(), link, overwrite=True) == (link, True)
+    assert (old.read_bytes(), new.read_bytes(), link.is_symlink()) == (b'1', b'fresh', True)
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='symbolic links need a right there')
+def test_a_link_into_a_missing_folder_stays(tmp_path):
+    link = tmp_path / 'data.csv'
+    link.symlink_to(tmp_path / 'no_folder' / 'data.csv')
+    with pytest.raises(FileNotFoundError):
+        download_core._save([b'new'], link, overwrite=True)
+    assert link.is_symlink() and list(tmp_path.iterdir()) == [link]
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='symbolic links need a right there')
+@pytest.mark.parametrize('exists', [True, False])
+def test_a_claimed_name_that_becomes_a_link_is_not_followed(tmp_path, monkeypatch, exists):
+    claim, target = download_core._claim_path, tmp_path / 'target'
+    if exists:
+        target.write_bytes(b'precious')
+
+    def _swapped(path, content):
+        claimed, mode = claim(path, content)
+        claimed.unlink()
+        claimed.symlink_to(target)
+        return claimed, mode
+
+    monkeypatch.setattr(download_core, '_claim_path', _swapped)
+    download_core._save([b'new'], tmp_path / 'data.csv')
+    assert (tmp_path / 'data.csv').read_bytes() == b'new'
+    assert not (tmp_path / 'data.csv').is_symlink()
+    assert target.exists() is exists and (not exists or target.read_bytes() == b'precious')
+
+
+def test_a_refused_download_makes_no_folder(server, engine, tmp_path):
+    folder = tmp_path / 'new' / 'papers'
+    with pytest.raises(RuntimeError):
+        engine.download(server.url('/not/served'), download_dir=folder)
+    assert not (tmp_path / 'new').exists()
+    engine.download(server.url('/a/data.csv'), download_dir=folder)
+    assert _contents(folder) == {'data.csv': b'from a'}
+
+
+def test_a_file_that_already_holds_the_content_is_left_untouched(server, engine, tmp_path):
+    for page in ('/a/data.csv', '/b/data.csv'):
+        engine.download(server.url(page))
+    before = {p.name: p.stat() for p in tmp_path.iterdir()}
+    assert not engine.download(server.url('/a/data.csv'))['warnings']
+    (said,) = engine.download(server.url('/b/data.csv'))['warnings']
+    assert said.startswith('Already there as data_2.csv')
+    after = {p.name: p.stat() for p in tmp_path.iterdir()}
+    for name, was in before.items():
+        assert (after[name].st_ino, after[name].st_mtime_ns) == (was.st_ino, was.st_mtime_ns)
+
+
 # --------------------------------------------------------------------------- #
 # An agent kept to its folder
 # --------------------------------------------------------------------------- #
@@ -244,6 +356,26 @@ def folder(tmp_path):
 
 def _call(agent, tool, **arguments):
     return agent.execute_tool(tool, arguments)
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='symbolic links need a right there')
+def test_a_link_that_comes_during_the_download_is_not_followed(
+    server, folder, tmp_path, monkeypatch
+):
+    outside, path_inside = tmp_path / 'elsewhere', download_core._path_inside
+    outside.mkdir()
+
+    def _with_a_link(target_dir, filename):
+        if not (folder / 'p').exists():
+            (folder / 'p').symlink_to(outside)
+        return path_inside(target_dir, filename)
+
+    monkeypatch.setattr(download_core, '_path_inside', _with_a_link)
+    agent = DownloadAgent(default_download_dir=folder).for_remote_callers()
+    url = server.url('/a/data.csv')
+    result = _call(agent, 'download_content', url=url, download_dir='p/new')
+    assert (folder / 'p').is_symlink() and 'outside the download folder' in str(result)
+    assert list(outside.iterdir()) == []
 
 
 def test_a_remote_caller_stays_in_the_download_folder(server, folder, tmp_path):
@@ -329,3 +461,22 @@ def test_the_agent_itself_is_not_limited(server, folder, tmp_path):
         download_dir=str(tmp_path / 'other'),
     )
     assert Path(result['data']['path']) == tmp_path / 'other' / 'data.csv'
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='a colon names a stream of a file there')
+@pytest.mark.parametrize('name', ['10:30.csv', '1:1 notes.csv'])
+def test_a_colon_may_be_in_a_name(server, folder, name):
+    agent = DownloadAgent(default_download_dir=folder).for_remote_callers()
+    url = server.url('/a/data.csv')
+    assert _call(agent, 'download_content', url=url, filename=name)['success']
+    assert (folder / name).read_bytes() == b'from a'
+    for elsewhere in ('1:/../../x.csv', '/:x.csv', '\\:x.csv'):
+        assert not _call(agent, 'download_content', url=url, filename=elsewhere)['success']
+
+
+def test_only_unfinished_downloads_are_not_listed(folder):
+    for name in ('.hid.csv', 'x.part', '.abc.part'):
+        (folder / name).touch()
+    agent = DownloadAgent(default_download_dir=folder).for_remote_callers()
+    listed = _call(agent, 'list_downloads')['data']['files']
+    assert [f['name'] for f in listed] == ['.hid.csv', 'x.part']
