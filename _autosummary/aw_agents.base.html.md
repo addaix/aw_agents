@@ -40,6 +40,15 @@ Execute a tool with given arguments.
 * **Return type:**
   [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
+#### for_remote_callers()
+
+The agent that a network server exposes: this one, by default.
+
+Override it to limit what callers on other machines can do.
+
+* **Return type:**
+  [`AgentBase`](#aw_agents.base.AgentBase)
+
 #### get_metadata()
 
 Get agent metadata.

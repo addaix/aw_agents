@@ -36,6 +36,13 @@ Execute a tool with given arguments.
 * **Return type:**
   [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
+#### for_remote_callers()
+
+A copy of this agent, as it is now, kept to its default download directory.
+
+* **Return type:**
+  [`DownloadAgent`](aw_agents.agents.download.agent.html.md#aw_agents.agents.download.agent.DownloadAgent)
+
 #### get_metadata()
 
 Get agent metadata.

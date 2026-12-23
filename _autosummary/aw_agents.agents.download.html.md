@@ -40,6 +40,13 @@ Execute a tool with given arguments.
 * **Return type:**
   [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
+#### for_remote_callers()
+
+A copy of this agent, as it is now, kept to its default download directory.
+
+* **Return type:**
+  [`DownloadAgent`](aw_agents.agents.download.agent.html.md#aw_agents.agents.download.agent.DownloadAgent)
+
 #### get_metadata()
 
 Get agent metadata.
@@ -54,7 +61,7 @@ Return tool definitions for this agent.
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### *class* aw_agents.agents.download.DownloadEngine(default_download_dir=None, `*`, user_agent='DownloadAgent/1.0', timeout=30, max_redirects=5, extension_router=None)
+### *class* aw_agents.agents.download.DownloadEngine(default_download_dir=None, `*`, user_agent='DownloadAgent/1.0', timeout=30, max_redirects=5, extension_router=None, confined=False)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -64,6 +71,20 @@ Core download engine with smart link handling and context-aware naming.
 >>> engine = DownloadEngine()
 >>> # engine.download("https://example.com/paper.pdf", context="Important ML Paper")
 ```
+
+#### allows(path)
+
+Whether a caller may reach `path`, links followed.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### check_name(name)
+
+Raise if a caller may not use this folder, file name or pattern.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 #### download(url, `*`, context=None, download_dir=None, filename=None, force_redownload=False)
 
@@ -75,7 +96,8 @@ Download content from a URL with smart handling.
   * **download_dir** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path), [`None`](https://docs.python.org/3/builtins/constants.html#None)]) – Directory to download to (default: self.default_download_dir)
   * **filename** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Override automatic filename generation (a name inside
     the download folder; a subfolder in it must exist)
-  * **force_redownload** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Force re-download even if cached
+  * **force_redownload** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Write over a file that already has the name. By
+    default that file is left, and this one gets a number (`x_2.pdf`)
 * **Returns:**
   - ‘path’: Path to downloaded file
   - ’url’: Final URL downloaded from
@@ -104,6 +126,23 @@ Download multiple URLs.
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 * **Returns:**
   List of result dictionaries (one per URL)
+
+#### resolve_dir(download_dir=None)
+
+The directory a caller’s `download_dir` means (default: the default directory).
+
+```pycon
+>>> engine = DownloadEngine("downloads", confined=True)
+>>> engine.resolve_dir("papers").as_posix()
+'downloads/papers'
+>>> engine.resolve_dir("../papers")
+Traceback (most recent call last):
+  ...
+ValueError: '../papers' leads outside the download folder
+```
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
 ### aw_agents.agents.download.download_content(url, `*`, context=None, download_dir=None)
 

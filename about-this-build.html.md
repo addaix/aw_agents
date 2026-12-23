@@ -1,17 +1,17 @@
 # About this build
 
-This documentation was built on **2026-12-23 02:36 UTC** from commit 1ec7b33 on branch main, for **aw_agents 0.1.9** (from pyproject.toml).
+This documentation was built on **2026-12-23 07:02 UTC** from commit f64695a on branch main, for **aw_agents 0.1.10** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.1.9) is behind the latest release on PyPI (0.1.10): `pip install aw_agents` gives newer code than these docs describe.
+- The documented version (0.1.10) is behind the latest release on PyPI (0.1.11): `pip install aw_agents` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 1ec7b33571a8dd596b8e1fd4a183ac37c58fbc7b |
+| Commit              | f64695ab05dd5b7e55336d73dd93e2b19f3d2d21 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -22,9 +22,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/aw_agents                                                              |
-| Run          | 51229269494                                                                   |
+| Run          | 51271255257                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 1ec7b33571a8dd596b8e1fd4a183ac37c58fbc7b (in the history of the built commit) |
+| Event commit | f64695ab05dd5b7e55336d73dd93e2b19f3d2d21 (in the history of the built commit) |
 
 ## Tools
 
@@ -49,13 +49,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.1.10, newer than the documented version (0.1.9).
+Latest release: 0.1.11, newer than the documented version (0.1.10).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/aw_agents && cd aw_agents
-git checkout 1ec7b33571a8dd596b8e1fd4a183ac37c58fbc7b
+git checkout f64695ab05dd5b7e55336d73dd93e2b19f3d2d21
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -1,4 +1,4 @@
-> built 2026-12-23 02:36 UTC from 1ec7b33 (main) · aw_agents 0.1.9. Details: build_info.json
+> built 2026-12-23 07:02 UTC from f64695a (main) · aw_agents 0.1.10. Details: build_info.json
 
 # index.html.md
 
@@ -270,7 +270,8 @@ The server will be available at http://localhost:8000
 1. In the GPT editor, go to “Configure” → “Actions”
 2. Click “Create new action”
 3. Import schema from: `http://localhost:8000/openapi.json`
-4. Click “Add Action”
+4. Set “Authentication” to “API Key”, type “Bearer”, with the server’s key (see below)
+5. Click “Add Action”
 
 **Step 4: Test Your GPT**
 
@@ -281,18 +282,26 @@ Download this dataset: https://github.com/user/repo/blob/main/data.csv
 Context: "Sales Data Q4"
 ```
 
+**The key, and what a caller can do**:
+
+- Every tool call must carry the server’s key, as `Authorization: Bearer <key>`. Choose it with the `AW_AGENTS_API_KEY` environment variable (or `OpenAPIAdapter(agent, api_key=...)`); otherwise the server makes a new one at each start and prints it.
+- The server takes calls from this machine only, a tunnel such as ngrok included. To take them from the network, pass `adapter.run(host="0.0.0.0")`.
+- Over HTTP, the download agent keeps to its download folder: `download_dir` is a folder inside it. Choose the folder with `DownloadAgent(default_download_dir=...)`.
+- Web pages cannot call the server from a browser unless you name them: `OpenAPIAdapter(agent, cors_origins=["https://my.example"])`.
+- Whoever has the key can have the server fetch any address it can reach, and fill its download folder. Keep the key for yourself: do not put it in a GPT you share.
+
 **Important Notes**:
 
 - **Local Testing**: ChatGPT servers can’t access `localhost` from OpenAI’s infrastructure
 - **For Remote Access**:
   - Use ngrok: `ngrok http 8000` (provides a public URL)
   - Deploy to cloud service (AWS, GCP, Azure, Heroku)
-  - Use local network IP if on the same network
+  - Use local network IP if on the same network (with `host="0.0.0.0"`)
 
 **Production Deployment**:
 
-1. Deploy to cloud service with HTTPS
-2. Add authentication (API keys, OAuth)
+1. Deploy to cloud service with HTTPS, listening on the network: `--host 0.0.0.0`
+2. Set `AW_AGENTS_API_KEY` there
 3. Update Custom GPT actions with public URL
 
 ## Architecture
@@ -584,7 +593,7 @@ Show me what PDFs I've downloaded
    python ~/api_download.py
    ```
 2. Create Custom GPT at https://chat.openai.com/gpts/editor
-3. Add actions using schema from: `http://localhost:8000/openapi.json`
+3. Add actions using schema from: `http://localhost:8000/openapi.json`, with API key authentication (Bearer) and the key the server prints
 4. For remote access, deploy to cloud or use ngrok:
    ```bash
    ngrok http 8000
@@ -663,15 +672,18 @@ which python  # Check which Python Claude is using
      # Use the ngrok URL in your Custom GPT actions
      ```
   2. **For production**: Deploy to cloud service (AWS, GCP, Azure, Heroku)
-  3. **Same network**: Use your local IP address
+  3. **Same network**: Use your local IP address, and `adapter.run(host="0.0.0.0")`
+
+**Problem**: Calls are answered with 401
+
+**Solution**: Give the action the server’s key (Authentication: API Key, type Bearer). Set `AW_AGENTS_API_KEY` to keep the same key from one start to the next.
 
 **Problem**: Schema import fails
 
 **Solution**:
 
 1. Ensure server is running: `curl http://localhost:8000/openapi.json`
-2. Check for CORS issues (FastAPI handles this by default)
-3. Try manual schema paste instead of URL import
+2. Try manual schema paste instead of URL import
 
 ### General Issues
 
@@ -742,7 +754,7 @@ mypy aw_agents
 - Support for more platforms (Slack, Discord, etc.)
 - Agent composition and chaining
 - Persistent state management
-- Authentication and authorization
+- Per-user authentication and authorization (the HTTP server has one key)
 - Web UI for agent management
 - CLI tools for deployment
 
@@ -765,7 +777,7 @@ MIT License - see LICENSE file for details
 Built with:
 
 - [dol](https://github.com/i2mint/dol) - Storage abstractions
-- [graze](https://github.com/thorwhalen/graze) - Download and caching
+- [graze](https://github.com/thorwhalen/graze) - File name cleaning
 - [MCP](https://modelcontextprotocol.io/) - Model Context Protocol
 - [FastAPI](https://fastapi.tiangolo.com/) - Modern web framework
 
@@ -849,6 +861,15 @@ Execute a tool with given arguments.
 * **Return type:**
   [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
+#### for_remote_callers()
+
+The agent that a network server exposes: this one, by default.
+
+Override it to limit what callers on other machines can do.
+
+* **Return type:**
+  [`AgentBase`](_autosummary/aw_agents.base.html.md#aw_agents.base.AgentBase)
+
 #### get_metadata()
 
 Get agent metadata.
@@ -900,6 +921,13 @@ Execute a tool with given arguments.
 * **Return type:**
   [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
+#### for_remote_callers()
+
+A copy of this agent, as it is now, kept to its default download directory.
+
+* **Return type:**
+  [`DownloadAgent`](_autosummary/aw_agents.agents.download.agent.html.md#aw_agents.agents.download.agent.DownloadAgent)
+
 #### get_metadata()
 
 Get agent metadata.
@@ -939,11 +967,13 @@ Run the MCP server over stdio (awaitable).
 
 Run the MCP server over stdio (blocking).
 
-### *class* aw_agents.OpenAPIAdapter(agent, `*`, title='AI Agent API', description='AI Agent exposed via OpenAPI', version='1.0.0', server_url=None)
+### *class* aw_agents.OpenAPIAdapter(agent, `*`, title='AI Agent API', description='AI Agent exposed via OpenAPI', version='1.0.0', server_url=None, api_key=None, cors_origins=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Adapter to expose an AgentBase as a FastAPI/OpenAPI service.
+
+Every tool call must carry the key: `Authorization: Bearer <api_key>`.
 
 Usage:
 
@@ -953,12 +983,17 @@ adapter = OpenAPIAdapter(agent, title="Your Agent API")
 adapter.run(port=8000)
 ```
 
-#### run(host='0.0.0.0', port=8000, \*\*kwargs)
+#### *property* api_key *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+The key callers must send.
+
+#### run(host='127.0.0.1', port=8000, \*\*kwargs)
 
 Run the FastAPI server.
 
 * **Parameters:**
-  * **host** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Host to bind to
+  * **host** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Host to bind to. The default takes calls from this machine only,
+    a tunnel such as ngrok included; “0.0.0.0” takes them from the network
   * **port** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Port to bind to
   * **\*\*kwargs** – Additional uvicorn arguments
 
@@ -1080,11 +1115,13 @@ Run the MCP server over stdio (awaitable).
 
 Run the MCP server over stdio (blocking).
 
-### *class* aw_agents.adapters.OpenAPIAdapter(agent, `*`, title='AI Agent API', description='AI Agent exposed via OpenAPI', version='1.0.0', server_url=None)
+### *class* aw_agents.adapters.OpenAPIAdapter(agent, `*`, title='AI Agent API', description='AI Agent exposed via OpenAPI', version='1.0.0', server_url=None, api_key=None, cors_origins=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Adapter to expose an AgentBase as a FastAPI/OpenAPI service.
+
+Every tool call must carry the key: `Authorization: Bearer <api_key>`.
 
 Usage:
 
@@ -1094,12 +1131,17 @@ adapter = OpenAPIAdapter(agent, title="Your Agent API")
 adapter.run(port=8000)
 ```
 
-#### run(host='0.0.0.0', port=8000, \*\*kwargs)
+#### *property* api_key *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+The key callers must send.
+
+#### run(host='127.0.0.1', port=8000, \*\*kwargs)
 
 Run the FastAPI server.
 
 * **Parameters:**
-  * **host** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Host to bind to
+  * **host** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Host to bind to. The default takes calls from this machine only,
+    a tunnel such as ngrok included; “0.0.0.0” takes them from the network
   * **port** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Port to bind to
   * **\*\*kwargs** – Additional uvicorn arguments
 
@@ -1258,11 +1300,13 @@ with OpenAPI spec for use with ChatGPT Custom GPTs.
 | [`OpenAPIAdapter`](_autosummary/aw_agents.adapters.openapi.html.md#aw_agents.adapters.openapi.OpenAPIAdapter)(agent, \*[, title, ...])   | Adapter to expose an AgentBase as a FastAPI/OpenAPI service.   |
 |--------------------------------------------------------------------------------------------|----------------------------------------------------------------|
 
-### *class* aw_agents.adapters.openapi.OpenAPIAdapter(agent, `*`, title='AI Agent API', description='AI Agent exposed via OpenAPI', version='1.0.0', server_url=None)
+### *class* aw_agents.adapters.openapi.OpenAPIAdapter(agent, `*`, title='AI Agent API', description='AI Agent exposed via OpenAPI', version='1.0.0', server_url=None, api_key=None, cors_origins=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Adapter to expose an AgentBase as a FastAPI/OpenAPI service.
+
+Every tool call must carry the key: `Authorization: Bearer <api_key>`.
 
 Usage:
 
@@ -1272,12 +1316,17 @@ adapter = OpenAPIAdapter(agent, title="Your Agent API")
 adapter.run(port=8000)
 ```
 
-#### run(host='0.0.0.0', port=8000, \*\*kwargs)
+#### *property* api_key *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+The key callers must send.
+
+#### run(host='127.0.0.1', port=8000, \*\*kwargs)
 
 Run the FastAPI server.
 
 * **Parameters:**
-  * **host** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Host to bind to
+  * **host** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Host to bind to. The default takes calls from this machine only,
+    a tunnel such as ngrok included; “0.0.0.0” takes them from the network
   * **port** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Port to bind to
   * **\*\*kwargs** – Additional uvicorn arguments
 
@@ -1330,6 +1379,13 @@ Execute a tool with given arguments.
 
 * **Return type:**
   [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+#### for_remote_callers()
+
+A copy of this agent, as it is now, kept to its default download directory.
+
+* **Return type:**
+  [`DownloadAgent`](_autosummary/aw_agents.agents.download.agent.html.md#aw_agents.agents.download.agent.DownloadAgent)
 
 #### get_metadata()
 
@@ -1395,6 +1451,13 @@ Execute a tool with given arguments.
 * **Return type:**
   [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
+#### for_remote_callers()
+
+A copy of this agent, as it is now, kept to its default download directory.
+
+* **Return type:**
+  [`DownloadAgent`](_autosummary/aw_agents.agents.download.agent.html.md#aw_agents.agents.download.agent.DownloadAgent)
+
 #### get_metadata()
 
 Get agent metadata.
@@ -1409,7 +1472,7 @@ Return tool definitions for this agent.
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### *class* aw_agents.agents.download.DownloadEngine(default_download_dir=None, `*`, user_agent='DownloadAgent/1.0', timeout=30, max_redirects=5, extension_router=None)
+### *class* aw_agents.agents.download.DownloadEngine(default_download_dir=None, `*`, user_agent='DownloadAgent/1.0', timeout=30, max_redirects=5, extension_router=None, confined=False)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -1419,6 +1482,20 @@ Core download engine with smart link handling and context-aware naming.
 >>> engine = DownloadEngine()
 >>> # engine.download("https://example.com/paper.pdf", context="Important ML Paper")
 ```
+
+#### allows(path)
+
+Whether a caller may reach `path`, links followed.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### check_name(name)
+
+Raise if a caller may not use this folder, file name or pattern.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 #### download(url, `*`, context=None, download_dir=None, filename=None, force_redownload=False)
 
@@ -1430,7 +1507,8 @@ Download content from a URL with smart handling.
   * **download_dir** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path), [`None`](https://docs.python.org/3/builtins/constants.html#None)]) – Directory to download to (default: self.default_download_dir)
   * **filename** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Override automatic filename generation (a name inside
     the download folder; a subfolder in it must exist)
-  * **force_redownload** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Force re-download even if cached
+  * **force_redownload** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Write over a file that already has the name. By
+    default that file is left, and this one gets a number (`x_2.pdf`)
 * **Returns:**
   - ‘path’: Path to downloaded file
   - ’url’: Final URL downloaded from
@@ -1459,6 +1537,23 @@ Download multiple URLs.
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 * **Returns:**
   List of result dictionaries (one per URL)
+
+#### resolve_dir(download_dir=None)
+
+The directory a caller’s `download_dir` means (default: the default directory).
+
+```pycon
+>>> engine = DownloadEngine("downloads", confined=True)
+>>> engine.resolve_dir("papers").as_posix()
+'downloads/papers'
+>>> engine.resolve_dir("../papers")
+Traceback (most recent call last):
+  ...
+ValueError: '../papers' leads outside the download folder
+```
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
 ### aw_agents.agents.download.download_content(url, `*`, context=None, download_dir=None)
 
@@ -1526,6 +1621,13 @@ Execute a tool with given arguments.
 * **Return type:**
   [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
+#### for_remote_callers()
+
+A copy of this agent, as it is now, kept to its default download directory.
+
+* **Return type:**
+  [`DownloadAgent`](_autosummary/aw_agents.agents.download.agent.html.md#aw_agents.agents.download.agent.DownloadAgent)
+
 #### get_metadata()
 
 Get agent metadata.
@@ -1568,7 +1670,7 @@ This agent can download content from URLs with special handling for:
 | [`DownloadEngine`](_autosummary/aw_agents.agents.download.download_core.html.md#aw_agents.agents.download.download_core.DownloadEngine)([default_download_dir, ...])   | Core download engine with smart link handling and context-aware naming.   |
 |------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------|
 
-### *class* aw_agents.agents.download.download_core.DownloadEngine(default_download_dir=None, `*`, user_agent='DownloadAgent/1.0', timeout=30, max_redirects=5, extension_router=None)
+### *class* aw_agents.agents.download.download_core.DownloadEngine(default_download_dir=None, `*`, user_agent='DownloadAgent/1.0', timeout=30, max_redirects=5, extension_router=None, confined=False)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -1578,6 +1680,20 @@ Core download engine with smart link handling and context-aware naming.
 >>> engine = DownloadEngine()
 >>> # engine.download("https://example.com/paper.pdf", context="Important ML Paper")
 ```
+
+#### allows(path)
+
+Whether a caller may reach `path`, links followed.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### check_name(name)
+
+Raise if a caller may not use this folder, file name or pattern.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 #### download(url, `*`, context=None, download_dir=None, filename=None, force_redownload=False)
 
@@ -1589,7 +1705,8 @@ Download content from a URL with smart handling.
   * **download_dir** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path), [`None`](https://docs.python.org/3/builtins/constants.html#None)]) – Directory to download to (default: self.default_download_dir)
   * **filename** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Override automatic filename generation (a name inside
     the download folder; a subfolder in it must exist)
-  * **force_redownload** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Force re-download even if cached
+  * **force_redownload** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Write over a file that already has the name. By
+    default that file is left, and this one gets a number (`x_2.pdf`)
 * **Returns:**
   - ‘path’: Path to downloaded file
   - ’url’: Final URL downloaded from
@@ -1618,6 +1735,23 @@ Download multiple URLs.
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 * **Returns:**
   List of result dictionaries (one per URL)
+
+#### resolve_dir(download_dir=None)
+
+The directory a caller’s `download_dir` means (default: the default directory).
+
+```pycon
+>>> engine = DownloadEngine("downloads", confined=True)
+>>> engine.resolve_dir("papers").as_posix()
+'downloads/papers'
+>>> engine.resolve_dir("../papers")
+Traceback (most recent call last):
+  ...
+ValueError: '../papers' leads outside the download folder
+```
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
 ### aw_agents.agents.download.download_core.download_content(url, `*`, context=None, download_dir=None)
 
@@ -1676,6 +1810,15 @@ Execute a tool with given arguments.
   - warnings: Optional[list[str]]
 * **Return type:**
   [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+#### for_remote_callers()
+
+The agent that a network server exposes: this one, by default.
+
+Override it to limit what callers on other machines can do.
+
+* **Return type:**
+  [`AgentBase`](_autosummary/aw_agents.base.html.md#aw_agents.base.AgentBase)
 
 #### get_metadata()
 
@@ -1805,18 +1948,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-23 02:36 UTC** from commit 1ec7b33 on branch main, for **aw_agents 0.1.9** (from pyproject.toml).
+This documentation was built on **2026-12-23 07:02 UTC** from commit f64695a on branch main, for **aw_agents 0.1.10** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.1.9) is behind the latest release on PyPI (0.1.10): `pip install aw_agents` gives newer code than these docs describe.
+- The documented version (0.1.10) is behind the latest release on PyPI (0.1.11): `pip install aw_agents` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 1ec7b33571a8dd596b8e1fd4a183ac37c58fbc7b |
+| Commit              | f64695ab05dd5b7e55336d73dd93e2b19f3d2d21 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -1827,9 +1970,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/aw_agents                                                              |
-| Run          | 51229269494                                                                   |
+| Run          | 51271255257                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 1ec7b33571a8dd596b8e1fd4a183ac37c58fbc7b (in the history of the built commit) |
+| Event commit | f64695ab05dd5b7e55336d73dd93e2b19f3d2d21 (in the history of the built commit) |
 
 ## Tools
 
@@ -1854,13 +1997,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.1.10, newer than the documented version (0.1.9).
+Latest release: 0.1.11, newer than the documented version (0.1.10).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/aw_agents && cd aw_agents
-git checkout 1ec7b33571a8dd596b8e1fd4a183ac37c58fbc7b
+git checkout f64695ab05dd5b7e55336d73dd93e2b19f3d2d21
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

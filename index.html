@@ -349,6 +349,7 @@
 <li><p>In the GPT editor, go to “Configure” → “Actions”</p></li>
 <li><p>Click “Create new action”</p></li>
 <li><p>Import schema from: <code class="docutils literal notranslate"><span class="pre">http://localhost:8000/openapi.json</span></code></p></li>
+<li><p>Set “Authentication” to “API Key”, type “Bearer”, with the server’s key (see below)</p></li>
 <li><p>Click “Add Action”</p></li>
 </ol>
 <p><strong>Step 4: Test Your GPT</strong></p>
@@ -357,6 +358,14 @@
 </span><span id="line-2"><span class="n">Context</span><span class="p">:</span> <span class="s2">"Sales Data Q4"</span>
 </span></code></pre></div>
 </div>
+<p><strong>The key, and what a caller can do</strong>:</p>
+<ul class="simple">
+<li><p>Every tool call must carry the server’s key, as <code class="docutils literal notranslate"><span class="pre">Authorization:</span> <span class="pre">Bearer</span> <span class="pre">&lt;key&gt;</span></code>. Choose it with the <code class="docutils literal notranslate"><span class="pre">AW_AGENTS_API_KEY</span></code> environment variable (or <code class="docutils literal notranslate"><span class="pre">OpenAPIAdapter(agent,</span> <span class="pre">api_key=...)</span></code>); otherwise the server makes a new one at each start and prints it.</p></li>
+<li><p>The server takes calls from this machine only, a tunnel such as ngrok included. To take them from the network, pass <code class="docutils literal notranslate"><span class="pre">adapter.run(host="0.0.0.0")</span></code>.</p></li>
+<li><p>Over HTTP, the download agent keeps to its download folder: <code class="docutils literal notranslate"><span class="pre">download_dir</span></code> is a folder inside it. Choose the folder with <code class="docutils literal notranslate"><span class="pre">DownloadAgent(default_download_dir=...)</span></code>.</p></li>
+<li><p>Web pages cannot call the server from a browser unless you name them: <code class="docutils literal notranslate"><span class="pre">OpenAPIAdapter(agent,</span> <span class="pre">cors_origins=["https://my.example"])</span></code>.</p></li>
+<li><p>Whoever has the key can have the server fetch any address it can reach, and fill its download folder. Keep the key for yourself: do not put it in a GPT you share.</p></li>
+</ul>
 <p><strong>Important Notes</strong>:</p>
 <ul class="simple">
 <li><p><strong>Local Testing</strong>: ChatGPT servers can’t access <code class="docutils literal notranslate"><span class="pre">localhost</span></code> from OpenAI’s infrastructure</p></li>
@@ -364,14 +373,14 @@
 <ul>
 <li><p>Use ngrok: <code class="docutils literal notranslate"><span class="pre">ngrok</span> <span class="pre">http</span> <span class="pre">8000</span></code> (provides a public URL)</p></li>
 <li><p>Deploy to cloud service (AWS, GCP, Azure, Heroku)</p></li>
-<li><p>Use local network IP if on the same network</p></li>
+<li><p>Use local network IP if on the same network (with <code class="docutils literal notranslate"><span class="pre">host="0.0.0.0"</span></code>)</p></li>
 </ul>
 </li>
 </ul>
 <p><strong>Production Deployment</strong>:</p>
 <ol class="arabic simple">
-<li><p>Deploy to cloud service with HTTPS</p></li>
-<li><p>Add authentication (API keys, OAuth)</p></li>
+<li><p>Deploy to cloud service with HTTPS, listening on the network: <code class="docutils literal notranslate"><span class="pre">--host</span> <span class="pre">0.0.0.0</span></code></p></li>
+<li><p>Set <code class="docutils literal notranslate"><span class="pre">AW_AGENTS_API_KEY</span></code> there</p></li>
 <li><p>Update Custom GPT actions with public URL</p></li>
 </ol>
 </section>
@@ -666,7 +675,7 @@
 </div>
 </li>
 <li><p>Create Custom GPT at https://chat.openai.com/gpts/editor</p></li>
-<li><p>Add actions using schema from: <code class="docutils literal notranslate"><span class="pre">http://localhost:8000/openapi.json</span></code></p></li>
+<li><p>Add actions using schema from: <code class="docutils literal notranslate"><span class="pre">http://localhost:8000/openapi.json</span></code>, with API key authentication (Bearer) and the key the server prints</p></li>
 <li><p>For remote access, deploy to cloud or use ngrok:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">ngrok<span class="w"> </span>http<span class="w"> </span><span class="m">8000</span>
 </span></code></pre></div>
@@ -739,15 +748,16 @@
 </div>
 </li>
 <li><p><strong>For production</strong>: Deploy to cloud service (AWS, GCP, Azure, Heroku)</p></li>
-<li><p><strong>Same network</strong>: Use your local IP address</p></li>
+<li><p><strong>Same network</strong>: Use your local IP address, and <code class="docutils literal notranslate"><span class="pre">adapter.run(host="0.0.0.0")</span></code></p></li>
 </ol>
 </li>
 </ul>
+<p><strong>Problem</strong>: Calls are answered with 401</p>
+<p><strong>Solution</strong>: Give the action the server’s key (Authentication: API Key, type Bearer). Set <code class="docutils literal notranslate"><span class="pre">AW_AGENTS_API_KEY</span></code> to keep the same key from one start to the next.</p>
 <p><strong>Problem</strong>: Schema import fails</p>
 <p><strong>Solution</strong>:</p>
 <ol class="arabic simple">
 <li><p>Ensure server is running: <code class="docutils literal notranslate"><span class="pre">curl</span> <span class="pre">http://localhost:8000/openapi.json</span></code></p></li>
-<li><p>Check for CORS issues (FastAPI handles this by default)</p></li>
 <li><p>Try manual schema paste instead of URL import</p></li>
 </ol>
 </section>
@@ -824,7 +834,7 @@
 <li class="task-list-item"><p><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"/>Support for more platforms (Slack, Discord, etc.)</p></li>
 <li class="task-list-item"><p><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"/>Agent composition and chaining</p></li>
 <li class="task-list-item"><p><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"/>Persistent state management</p></li>
-<li class="task-list-item"><p><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"/>Authentication and authorization</p></li>
+<li class="task-list-item"><p><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"/>Per-user authentication and authorization (the HTTP server has one key)</p></li>
 <li class="task-list-item"><p><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"/>Web UI for agent management</p></li>
 <li class="task-list-item"><p><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"/>CLI tools for deployment</p></li>
 </ul>
@@ -849,7 +859,7 @@
 <p>Built with:</p>
 <ul class="simple">
 <li><p><a class="reference external" href="https://github.com/i2mint/dol" rel="nofollow noopener">dol<svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a> - Storage abstractions</p></li>
-<li><p><a class="reference external" href="https://github.com/thorwhalen/graze" rel="nofollow noopener">graze<svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a> - Download and caching</p></li>
+<li><p><a class="reference external" href="https://github.com/thorwhalen/graze" rel="nofollow noopener">graze<svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a> - File name cleaning</p></li>
 <li><p><a class="reference external" href="https://modelcontextprotocol.io/" rel="nofollow noopener">MCP<svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a> - Model Context Protocol</p></li>
 <li><p><a class="reference external" href="https://fastapi.tiangolo.com/" rel="nofollow noopener">FastAPI<svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a> - Modern web framework</p></li>
 </ul>
@@ -858,7 +868,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-23 02:36 UTC from <a href="https://github.com/addaix/aw_agents/commit/1ec7b33571a8dd596b8e1fd4a183ac37c58fbc7b">1ec7b33</a> (main) · aw_agents 0.1.9 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-23 07:02 UTC from <a href="https://github.com/addaix/aw_agents/commit/f64695ab05dd5b7e55336d73dd93e2b19f3d2d21">f64695a</a> (main) · aw_agents 0.1.10 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -922,7 +932,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=8618f531"></script>
+<script src="_static/documentation_options.js?v=bafade30"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>

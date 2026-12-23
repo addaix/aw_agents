@@ -225,106 +225,117 @@
 </span><span id="line-51">        <span class="k">pass</span></div>
 
 </span><span id="line-52">
+<div class="viewcode-block" id="AgentBase.for_remote_callers">
+<a class="viewcode-back" href="../../_autosummary/aw_agents.base.html#aw_agents.AgentBase.for_remote_callers">[docs]</a>
+</span><span id="line-53">    <span class="k">def</span><span class="w"> </span><span class="nf">for_remote_callers</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"AgentBase"</span><span class="p">:</span>
+</span><span id="line-54"><span class="w">        </span><span class="sd">"""</span>
+</span><span id="line-55"><span class="sd">        The agent that a network server exposes: this one, by default.</span>
+</span><span id="line-56">
+</span><span id="line-57"><span class="sd">        Override it to limit what callers on other machines can do.</span>
+</span><span id="line-58"><span class="sd">        """</span>
+</span><span id="line-59">        <span class="k">return</span> <span class="bp">self</span></div>
+
+</span><span id="line-60">
 <div class="viewcode-block" id="AgentBase.get_metadata">
 <a class="viewcode-back" href="../../_autosummary/aw_agents.base.html#aw_agents.AgentBase.get_metadata">[docs]</a>
-</span><span id="line-53">    <span class="k">def</span><span class="w"> </span><span class="nf">get_metadata</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span id="line-54"><span class="w">        </span><span class="sd">"""</span>
-</span><span id="line-55"><span class="sd">        Get agent metadata.</span>
-</span><span id="line-56">
-</span><span id="line-57"><span class="sd">        Returns:</span>
-</span><span id="line-58"><span class="sd">            Metadata including name, version, description</span>
-</span><span id="line-59"><span class="sd">        """</span>
-</span><span id="line-60">        <span class="k">return</span> <span class="p">{</span>
-</span><span id="line-61">            <span class="s2">"name"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span>
-</span><span id="line-62">            <span class="s2">"version"</span><span class="p">:</span> <span class="s2">"1.0.0"</span><span class="p">,</span>
-</span><span id="line-63">            <span class="s2">"description"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__doc__</span> <span class="ow">or</span> <span class="s2">"No description"</span><span class="p">,</span>
-</span><span id="line-64">        <span class="p">}</span></div>
+</span><span id="line-61">    <span class="k">def</span><span class="w"> </span><span class="nf">get_metadata</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-62"><span class="w">        </span><span class="sd">"""</span>
+</span><span id="line-63"><span class="sd">        Get agent metadata.</span>
+</span><span id="line-64">
+</span><span id="line-65"><span class="sd">        Returns:</span>
+</span><span id="line-66"><span class="sd">            Metadata including name, version, description</span>
+</span><span id="line-67"><span class="sd">        """</span>
+</span><span id="line-68">        <span class="k">return</span> <span class="p">{</span>
+</span><span id="line-69">            <span class="s2">"name"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span>
+</span><span id="line-70">            <span class="s2">"version"</span><span class="p">:</span> <span class="s2">"1.0.0"</span><span class="p">,</span>
+</span><span id="line-71">            <span class="s2">"description"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__doc__</span> <span class="ow">or</span> <span class="s2">"No description"</span><span class="p">,</span>
+</span><span id="line-72">        <span class="p">}</span></div>
 </div>
 
-</span><span id="line-65">
-</span><span id="line-66">
+</span><span id="line-73">
+</span><span id="line-74">
 <div class="viewcode-block" id="ToolExecutionResult">
 <a class="viewcode-back" href="../../_autosummary/aw_agents.base.html#aw_agents.ToolExecutionResult">[docs]</a>
-</span><span id="line-67"><span class="k">class</span><span class="w"> </span><span class="nc">ToolExecutionResult</span><span class="p">:</span>
-</span><span id="line-68"><span class="w">    </span><span class="sd">"""Standard result format for tool execution."""</span>
-</span><span id="line-69">
-</span><span id="line-70">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
-</span><span id="line-71">        <span class="bp">self</span><span class="p">,</span>
-</span><span id="line-72">        <span class="n">success</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
-</span><span id="line-73">        <span class="n">data</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-74">        <span class="n">message</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-75">        <span class="n">warnings</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-76">        <span class="n">metadata</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-77">    <span class="p">):</span>
-</span><span id="line-78">        <span class="bp">self</span><span class="o">.</span><span class="n">success</span> <span class="o">=</span> <span class="n">success</span>
-</span><span id="line-79">        <span class="bp">self</span><span class="o">.</span><span class="n">data</span> <span class="o">=</span> <span class="n">data</span>
-</span><span id="line-80">        <span class="bp">self</span><span class="o">.</span><span class="n">message</span> <span class="o">=</span> <span class="n">message</span>
-</span><span id="line-81">        <span class="bp">self</span><span class="o">.</span><span class="n">warnings</span> <span class="o">=</span> <span class="n">warnings</span> <span class="ow">or</span> <span class="p">[]</span>
-</span><span id="line-82">        <span class="bp">self</span><span class="o">.</span><span class="n">metadata</span> <span class="o">=</span> <span class="n">metadata</span> <span class="ow">or</span> <span class="p">{}</span>
-</span><span id="line-83">
+</span><span id="line-75"><span class="k">class</span><span class="w"> </span><span class="nc">ToolExecutionResult</span><span class="p">:</span>
+</span><span id="line-76"><span class="w">    </span><span class="sd">"""Standard result format for tool execution."""</span>
+</span><span id="line-77">
+</span><span id="line-78">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+</span><span id="line-79">        <span class="bp">self</span><span class="p">,</span>
+</span><span id="line-80">        <span class="n">success</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+</span><span id="line-81">        <span class="n">data</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-82">        <span class="n">message</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-83">        <span class="n">warnings</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-84">        <span class="n">metadata</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-85">    <span class="p">):</span>
+</span><span id="line-86">        <span class="bp">self</span><span class="o">.</span><span class="n">success</span> <span class="o">=</span> <span class="n">success</span>
+</span><span id="line-87">        <span class="bp">self</span><span class="o">.</span><span class="n">data</span> <span class="o">=</span> <span class="n">data</span>
+</span><span id="line-88">        <span class="bp">self</span><span class="o">.</span><span class="n">message</span> <span class="o">=</span> <span class="n">message</span>
+</span><span id="line-89">        <span class="bp">self</span><span class="o">.</span><span class="n">warnings</span> <span class="o">=</span> <span class="n">warnings</span> <span class="ow">or</span> <span class="p">[]</span>
+</span><span id="line-90">        <span class="bp">self</span><span class="o">.</span><span class="n">metadata</span> <span class="o">=</span> <span class="n">metadata</span> <span class="ow">or</span> <span class="p">{}</span>
+</span><span id="line-91">
 <div class="viewcode-block" id="ToolExecutionResult.to_dict">
 <a class="viewcode-back" href="../../_autosummary/aw_agents.base.html#aw_agents.ToolExecutionResult.to_dict">[docs]</a>
-</span><span id="line-84">    <span class="k">def</span><span class="w"> </span><span class="nf">to_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span id="line-85"><span class="w">        </span><span class="sd">"""Convert to dictionary format."""</span>
-</span><span id="line-86">        <span class="k">return</span> <span class="p">{</span>
-</span><span id="line-87">            <span class="s2">"success"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">success</span><span class="p">,</span>
-</span><span id="line-88">            <span class="s2">"data"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="p">,</span>
-</span><span id="line-89">            <span class="s2">"message"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">message</span><span class="p">,</span>
-</span><span id="line-90">            <span class="s2">"warnings"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">warnings</span><span class="p">,</span>
-</span><span id="line-91">            <span class="s2">"metadata"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">metadata</span><span class="p">,</span>
-</span><span id="line-92">        <span class="p">}</span></div>
+</span><span id="line-92">    <span class="k">def</span><span class="w"> </span><span class="nf">to_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-93"><span class="w">        </span><span class="sd">"""Convert to dictionary format."""</span>
+</span><span id="line-94">        <span class="k">return</span> <span class="p">{</span>
+</span><span id="line-95">            <span class="s2">"success"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">success</span><span class="p">,</span>
+</span><span id="line-96">            <span class="s2">"data"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="p">,</span>
+</span><span id="line-97">            <span class="s2">"message"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">message</span><span class="p">,</span>
+</span><span id="line-98">            <span class="s2">"warnings"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">warnings</span><span class="p">,</span>
+</span><span id="line-99">            <span class="s2">"metadata"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">metadata</span><span class="p">,</span>
+</span><span id="line-100">        <span class="p">}</span></div>
 
-</span><span id="line-93">
+</span><span id="line-101">
 <div class="viewcode-block" id="ToolExecutionResult.success_result">
 <a class="viewcode-back" href="../../_autosummary/aw_agents.base.html#aw_agents.ToolExecutionResult.success_result">[docs]</a>
-</span><span id="line-94">    <span class="nd">@classmethod</span>
-</span><span id="line-95">    <span class="k">def</span><span class="w"> </span><span class="nf">success_result</span><span class="p">(</span>
-</span><span id="line-96">        <span class="bp">cls</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span>
-</span><span id="line-97">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"ToolExecutionResult"</span><span class="p">:</span>
-</span><span id="line-98"><span class="w">        </span><span class="sd">"""Create a success result."""</span>
-</span><span id="line-99">        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">success</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">,</span> <span class="n">message</span><span class="o">=</span><span class="n">message</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+</span><span id="line-102">    <span class="nd">@classmethod</span>
+</span><span id="line-103">    <span class="k">def</span><span class="w"> </span><span class="nf">success_result</span><span class="p">(</span>
+</span><span id="line-104">        <span class="bp">cls</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span>
+</span><span id="line-105">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"ToolExecutionResult"</span><span class="p">:</span>
+</span><span id="line-106"><span class="w">        </span><span class="sd">"""Create a success result."""</span>
+</span><span id="line-107">        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">success</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">,</span> <span class="n">message</span><span class="o">=</span><span class="n">message</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
 
-</span><span id="line-100">
+</span><span id="line-108">
 <div class="viewcode-block" id="ToolExecutionResult.error_result">
 <a class="viewcode-back" href="../../_autosummary/aw_agents.base.html#aw_agents.ToolExecutionResult.error_result">[docs]</a>
-</span><span id="line-101">    <span class="nd">@classmethod</span>
-</span><span id="line-102">    <span class="k">def</span><span class="w"> </span><span class="nf">error_result</span><span class="p">(</span>
-</span><span id="line-103">        <span class="bp">cls</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span>
-</span><span id="line-104">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"ToolExecutionResult"</span><span class="p">:</span>
-</span><span id="line-105"><span class="w">        </span><span class="sd">"""Create an error result."""</span>
-</span><span id="line-106">        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">success</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">,</span> <span class="n">message</span><span class="o">=</span><span class="n">message</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+</span><span id="line-109">    <span class="nd">@classmethod</span>
+</span><span id="line-110">    <span class="k">def</span><span class="w"> </span><span class="nf">error_result</span><span class="p">(</span>
+</span><span id="line-111">        <span class="bp">cls</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span>
+</span><span id="line-112">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"ToolExecutionResult"</span><span class="p">:</span>
+</span><span id="line-113"><span class="w">        </span><span class="sd">"""Create an error result."""</span>
+</span><span id="line-114">        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">success</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">,</span> <span class="n">message</span><span class="o">=</span><span class="n">message</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
 </div>
 
-</span><span id="line-107">
-</span><span id="line-108">
+</span><span id="line-115">
+</span><span id="line-116">
 <div class="viewcode-block" id="create_json_schema">
 <a class="viewcode-back" href="../../_autosummary/aw_agents.base.html#aw_agents.create_json_schema">[docs]</a>
-</span><span id="line-109"><span class="k">def</span><span class="w"> </span><span class="nf">create_json_schema</span><span class="p">(</span>
-</span><span id="line-110">    <span class="n">properties</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span>
-</span><span id="line-111">    <span class="n">required</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-112">    <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
-</span><span id="line-113"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span id="line-114"><span class="w">    </span><span class="sd">"""</span>
-</span><span id="line-115"><span class="sd">    Helper to create JSON schema for tool parameters.</span>
-</span><span id="line-116">
-</span><span id="line-117"><span class="sd">    &gt;&gt;&gt; schema = create_json_schema(</span>
-</span><span id="line-118"><span class="sd">    ...     properties={</span>
-</span><span id="line-119"><span class="sd">    ...         'url': {'type': 'string', 'description': 'URL to process'},</span>
-</span><span id="line-120"><span class="sd">    ...         'context': {'type': 'string', 'description': 'Context info'}</span>
-</span><span id="line-121"><span class="sd">    ...     },</span>
-</span><span id="line-122"><span class="sd">    ...     required=['url']</span>
-</span><span id="line-123"><span class="sd">    ... )</span>
-</span><span id="line-124"><span class="sd">    &gt;&gt;&gt; schema['type']</span>
-</span><span id="line-125"><span class="sd">    'object'</span>
-</span><span id="line-126"><span class="sd">    &gt;&gt;&gt; 'url' in schema['required']</span>
-</span><span id="line-127"><span class="sd">    True</span>
-</span><span id="line-128"><span class="sd">    """</span>
-</span><span id="line-129">    <span class="k">return</span> <span class="p">{</span>
-</span><span id="line-130">        <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"object"</span><span class="p">,</span>
-</span><span id="line-131">        <span class="s2">"properties"</span><span class="p">:</span> <span class="n">properties</span><span class="p">,</span>
-</span><span id="line-132">        <span class="s2">"required"</span><span class="p">:</span> <span class="n">required</span> <span class="ow">or</span> <span class="p">[],</span>
-</span><span id="line-133">        <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
-</span><span id="line-134">    <span class="p">}</span></div>
+</span><span id="line-117"><span class="k">def</span><span class="w"> </span><span class="nf">create_json_schema</span><span class="p">(</span>
+</span><span id="line-118">    <span class="n">properties</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span>
+</span><span id="line-119">    <span class="n">required</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-120">    <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
+</span><span id="line-121"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-122"><span class="w">    </span><span class="sd">"""</span>
+</span><span id="line-123"><span class="sd">    Helper to create JSON schema for tool parameters.</span>
+</span><span id="line-124">
+</span><span id="line-125"><span class="sd">    &gt;&gt;&gt; schema = create_json_schema(</span>
+</span><span id="line-126"><span class="sd">    ...     properties={</span>
+</span><span id="line-127"><span class="sd">    ...         'url': {'type': 'string', 'description': 'URL to process'},</span>
+</span><span id="line-128"><span class="sd">    ...         'context': {'type': 'string', 'description': 'Context info'}</span>
+</span><span id="line-129"><span class="sd">    ...     },</span>
+</span><span id="line-130"><span class="sd">    ...     required=['url']</span>
+</span><span id="line-131"><span class="sd">    ... )</span>
+</span><span id="line-132"><span class="sd">    &gt;&gt;&gt; schema['type']</span>
+</span><span id="line-133"><span class="sd">    'object'</span>
+</span><span id="line-134"><span class="sd">    &gt;&gt;&gt; 'url' in schema['required']</span>
+</span><span id="line-135"><span class="sd">    True</span>
+</span><span id="line-136"><span class="sd">    """</span>
+</span><span id="line-137">    <span class="k">return</span> <span class="p">{</span>
+</span><span id="line-138">        <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"object"</span><span class="p">,</span>
+</span><span id="line-139">        <span class="s2">"properties"</span><span class="p">:</span> <span class="n">properties</span><span class="p">,</span>
+</span><span id="line-140">        <span class="s2">"required"</span><span class="p">:</span> <span class="n">required</span> <span class="ow">or</span> <span class="p">[],</span>
+</span><span id="line-141">        <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
+</span><span id="line-142">    <span class="p">}</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -339,7 +350,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=8618f531"></script>
+    <script src="../../_static/documentation_options.js?v=bafade30"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
