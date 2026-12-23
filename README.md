@@ -740,7 +740,7 @@ mypy aw_agents
 - [ ] Support for more platforms (Slack, Discord, etc.)
 - [ ] Agent composition and chaining
 - [ ] Persistent state management
-- [ ] Authentication and authorization
+- [ ] Per-user authentication and authorization (the HTTP server has one key)
 - [ ] Web UI for agent management
 - [ ] CLI tools for deployment
 

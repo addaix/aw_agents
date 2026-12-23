@@ -77,6 +77,7 @@ def test_the_key_comes_from_the_argument_then_the_environment(monkeypatch):
     monkeypatch.setenv("AW_AGENTS_API_KEY", "from-the-environment")
     assert OpenAPIAdapter(Recorder()).api_key == "from-the-environment"
     assert OpenAPIAdapter(Recorder(), api_key=KEY).api_key == KEY
+    assert OpenAPIAdapter(Recorder(), api_key=" ").api_key == "from-the-environment"
 
 
 def test_a_key_is_what_a_header_can_carry():
@@ -168,3 +169,14 @@ def test_the_generated_script_listens_on_this_machine(tmp_path):
     compile(script, "serve.py", "exec")
     assert "127.0.0.1" in script and "0.0.0.0" not in script
     assert "AW_AGENTS_API_KEY" in script
+    assert "host=args.host" in script
+
+
+@pytest.mark.parametrize(
+    "host, shown", [("0.0.0.0", "localhost"), ("::", "localhost"), ("::1", "[::1]")]
+)
+def test_the_address_in_the_schema(monkeypatch, host, shown):
+    adapter = OpenAPIAdapter(Recorder(), api_key=KEY)
+    monkeypatch.setattr("fastapi.openapi.utils.get_openapi", lambda **_: {"info": {}})
+    schema = adapter._customize_openapi_schema(host, 8000)
+    assert schema["servers"][0]["url"] == f"http://{shown}:8000"

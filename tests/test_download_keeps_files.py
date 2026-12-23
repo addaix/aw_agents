@@ -113,7 +113,44 @@ def test_a_file_that_cannot_be_put_in_place_leaves_nothing(
         for _ in range(2):
             with pytest.raises(RuntimeError):
                 engine.download(server.url('/a/data.csv'), force_redownload=force)
-    assert _contents(tmp_path) == {}
+        assert _contents(tmp_path) == {}
+        (tmp_path / 'data.csv').write_bytes(b'precious')
+        with pytest.raises(RuntimeError):
+            engine.download(server.url('/a/data.csv'), force_redownload=force)
+    assert _contents(tmp_path) == {'data.csv': b'precious'}
+
+
+@pytest.mark.skipif(os.name == 'nt' or not os.getuid(), reason='POSIX, not as root')
+def test_force_redownload_leaves_a_read_only_file(server, engine, tmp_path):
+    (tmp_path / 'data.csv').write_bytes(b'precious')
+    (tmp_path / 'data.csv').chmod(0o444)
+    with pytest.raises(RuntimeError):
+        engine.download(server.url('/a/data.csv'), force_redownload=True)
+    assert _contents(tmp_path) == {'data.csv': b'precious'}
+
+
+@pytest.mark.skipif(os.name == 'nt' or not os.getuid(), reason='POSIX, not as root')
+def test_a_file_that_cannot_be_read_is_another_file(server, engine, tmp_path):
+    (tmp_path / 'data.csv').write_bytes(b'from a')
+    (tmp_path / 'data.csv').chmod(0)
+    path = Path(engine.download(server.url('/a/data.csv'))['path'])
+    assert path.name == 'data_2.csv'
+
+
+def test_a_name_that_was_just_freed(tmp_path, monkeypatch):
+    """Another download had the name, and has failed since."""
+    part, path = tmp_path / 'part', tmp_path / 'data.csv'
+    part.write_bytes(b'new')
+    path.touch()
+    same_content = download_core._same_content
+
+    def _gone_meanwhile(content, candidate):
+        candidate.unlink()
+        return same_content(content, candidate)
+
+    monkeypatch.setattr(download_core, '_same_content', _gone_meanwhile)
+    claimed, created = download_core._claim_path(path, part)
+    assert created and claimed.name == 'data_2.csv'
 
 
 def test_an_empty_file_is_not_taken_for_the_same_content(server, engine, tmp_path):
@@ -124,18 +161,19 @@ def test_an_empty_file_is_not_taken_for_the_same_content(server, engine, tmp_pat
     assert path.name == 'data_2.csv'
 
 
-@pytest.mark.parametrize('name', ['.', './', 'sub/..'])
+@pytest.mark.parametrize('name', ['.', './', 'sub/..', '..'])
 def test_the_folder_itself_is_no_file_name(server, engine, tmp_path, name):
     folder = tmp_path / 'in'
     (folder / 'sub').mkdir(parents=True)
-    for force in (False, True):
-        with pytest.raises((RuntimeError, ValueError)):
-            engine.download(
-                server.url('/a/plain'),
-                filename=name,
-                download_dir=folder,
-                force_redownload=force,
-            )
+    for page in ('/a/plain', '/a/data.csv'):
+        for force in (False, True):
+            with pytest.raises((RuntimeError, ValueError)):
+                engine.download(
+                    server.url(page),
+                    filename=name,
+                    download_dir=folder,
+                    force_redownload=force,
+                )
     assert [p.name for p in tmp_path.iterdir()] == ['in']
     assert [p.name for p in folder.iterdir()] == ['sub']
 
@@ -172,6 +210,15 @@ def test_a_download_has_the_usual_file_mode(server, engine, tmp_path):
     usual.touch()
     path = Path(engine.download(server.url('/a/data.csv'))['path'])
     assert stat.S_IMODE(path.stat().st_mode) == stat.S_IMODE(usual.stat().st_mode)
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='symbolic links need a right there')
+def test_a_link_to_the_same_content_is_not_followed(server, engine, tmp_path):
+    (tmp_path / 'other').mkdir()
+    (tmp_path / 'other' / 'x').write_bytes(b'from a')
+    (tmp_path / 'data.csv').symlink_to(tmp_path / 'other' / 'x')
+    path = Path(engine.download(server.url('/a/data.csv'))['path'])
+    assert path.name == 'data_2.csv'
 
 
 @pytest.mark.skipif(os.name == 'nt', reason='symbolic links need a right there')
@@ -250,6 +297,26 @@ def test_a_link_does_not_lead_a_remote_caller_out(server, folder, tmp_path):
     assert not _call(agent, 'download_content', url=url, download_dir='link')['success']
     assert _call(agent, 'list_downloads')['data']['files'] == []
     assert list((tmp_path / 'other').iterdir()) == []
+
+
+def test_a_remote_caller_may_use_a_tilde_in_a_name(server, folder):
+    agent = DownloadAgent(default_download_dir=folder).for_remote_callers()
+    url = server.url('/a/data.csv')
+    assert _call(agent, 'download_content', url=url, filename='~draft.csv')['success']
+    (folder / '.x.part').touch()
+    listed = _call(agent, 'list_downloads')['data']['files']
+    assert [f['name'] for f in listed] == ['~draft.csv']
+
+
+def test_the_tools_say_where_a_caller_may_write(folder):
+    agent = DownloadAgent(default_download_dir=folder)
+    for each, words in (
+        (agent, '~/Downloads'),
+        (agent.for_remote_callers(), 'inside the download folder'),
+    ):
+        for tool in each.get_tools():
+            described = tool['parameters']['properties']['download_dir']['description']
+            assert words in described
 
 
 def test_the_agent_itself_is_not_limited(server, folder, tmp_path):

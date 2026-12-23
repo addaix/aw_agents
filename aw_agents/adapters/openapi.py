@@ -77,7 +77,7 @@ class OpenAPIAdapter:
             )
 
         self.agent = agent.for_remote_callers()
-        key = (api_key or os.environ.get(API_KEY_ENV_VAR) or "").strip()
+        key = (api_key or "").strip() or os.environ.get(API_KEY_ENV_VAR, "").strip()
         self._new_key = not key
         self._api_key = key or secrets.token_urlsafe(32)
         if not re.fullmatch("[!-~]+", self._api_key):  # what a header can carry
@@ -235,7 +235,9 @@ class OpenAPIAdapter:
         if self.server_url:
             server_url = self.server_url
         else:
-            schema_host = "localhost" if host == "0.0.0.0" else host
+            schema_host = "localhost" if host in ("0.0.0.0", "::") else host
+            if ":" in schema_host:  # IPv6
+                schema_host = f"[{schema_host}]"
             server_url = f"http://{schema_host}:{port}"
 
         openapi_schema["servers"] = [

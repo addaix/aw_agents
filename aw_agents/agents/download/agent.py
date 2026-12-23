@@ -61,6 +61,11 @@ class DownloadAgent(AgentBase):
 
     def get_tools(self) -> List[Dict[str, Any]]:
         """Return tool definitions for this agent."""
+        default_dir = (
+            "A folder inside the download folder. Default: the download folder"
+            if self.engine.confined
+            else "Default: ~/Downloads"
+        )
         return [
             {
                 "name": "download_content",
@@ -88,8 +93,7 @@ class DownloadAgent(AgentBase):
                         "download_dir": {
                             "type": "string",
                             "description": (
-                                "Optional: Directory to download to. "
-                                "Default: ~/Downloads"
+                                f"Optional: Directory to download to. {default_dir}"
                             ),
                         },
                         "filename": {
@@ -126,8 +130,7 @@ class DownloadAgent(AgentBase):
                         "download_dir": {
                             "type": "string",
                             "description": (
-                                "Optional: Directory to download to. "
-                                "Default: ~/Downloads"
+                                f"Optional: Directory to download to. {default_dir}"
                             ),
                         },
                     },
@@ -145,7 +148,7 @@ class DownloadAgent(AgentBase):
                         "download_dir": {
                             "type": "string",
                             "description": (
-                                "Optional: Directory to list. Default: ~/Downloads"
+                                f"Optional: Directory to list. {default_dir}"
                             ),
                         },
                         "pattern": {
@@ -260,7 +263,9 @@ class DownloadAgent(AgentBase):
                     "size_formatted": self._format_size(f.stat().st_size),
                 }
                 for f in files
-                if f.is_file() and self.engine.allows(f)
+                if f.is_file()
+                and self.engine.allows(f)
+                and not (f.name.startswith(".") and f.suffix == ".part")  # unfinished
             ]
 
             message = f"Found {len(file_list)} files in {target_dir}"

@@ -152,10 +152,14 @@ def _numbered(name: str, number: int) -> str:
 
 
 def _same_content(content: Path, path: Path) -> bool:
-    """Whether `path` is a file with this content. An empty one may be a claimed name."""
+    """
+    Whether `path` is a file with this content. An empty one may be a claimed name, and
+    a link may lead anywhere: neither counts.
+    """
     try:
         return (
             path.is_file()
+            and not path.is_symlink()
             and path.stat().st_size > 0
             and filecmp.cmp(content, path, shallow=False)
         )
@@ -177,11 +181,14 @@ def _claim_path(path: Path, content: Path) -> tuple[Path, bool]:
         try:
             candidate.open("x").close()
             return candidate, True
-        except (FileExistsError, PermissionError):  # the latter: a folder, on Windows
-            if not candidate.exists() and not candidate.is_symlink():
+        except FileExistsError:
+            pass
+        except PermissionError:
+            if not candidate.exists():
                 raise
-            if _same_content(content, candidate):
-                return candidate, False
+            # a folder with that name, on Windows
+        if _same_content(content, candidate):
+            return candidate, False
 
 
 def _save(chunks: Iterable[bytes], path: Path, *, overwrite: bool = False) -> Path:
@@ -200,7 +207,7 @@ def _save(chunks: Iterable[bytes], path: Path, *, overwrite: bool = False) -> Pa
                 f.write(chunk)
         if overwrite:
             created = not path.exists()
-            path.touch()
+            path.open("ab").close()  # raises when the file may not be written
         else:
             path, created = _claim_path(path, part)
         if overwrite or created:
@@ -224,7 +231,9 @@ def _is_plain(name: Union[str, Path]) -> bool:
     [False, False, False, False, False]
     """
     path = PureWindowsPath(name)  # reads both kinds of separator
-    return not (path.anchor or ".." in path.parts or str(name).startswith("~"))
+    if os.name == "nt" and ":" in str(name):  # there, it names a stream of a file
+        return False
+    return not (path.anchor or ".." in path.parts or path.parts[:1] == ("~",))
 
 
 def _path_inside(folder: Path, filename: Union[str, Path]) -> Path:
@@ -746,6 +755,9 @@ class DownloadEngine:
                 filename = self._generate_filename(final_url, context, None)
 
         try:
+            if user_provided_filename:  # as given: an extension may be added below
+                _path_inside(target_dir, filename)
+
             # Download
             response = self.session.get(final_url, timeout=self.timeout, stream=True)
             response.raise_for_status()
