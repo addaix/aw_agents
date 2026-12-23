@@ -103,6 +103,7 @@ def example_api_deployment():
 3. In ChatGPT Custom GPT editor:
    - Import schema from: http://localhost:8000/openapi.json
    - Or manually paste the OpenAPI spec
+   - Authentication: API key, type Bearer, with the key the server prints
 
 4. For remote access:
    - Use ngrok: ngrok http 8000

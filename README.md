@@ -259,7 +259,8 @@ The server will be available at http://localhost:8000
 1. In the GPT editor, go to "Configure" → "Actions"
 2. Click "Create new action"
 3. Import schema from: `http://localhost:8000/openapi.json`
-4. Click "Add Action"
+4. Set "Authentication" to "API Key", type "Bearer", with the server's key (see below)
+5. Click "Add Action"
 
 **Step 4: Test Your GPT**
 
@@ -269,16 +270,23 @@ Download this dataset: https://github.com/user/repo/blob/main/data.csv
 Context: "Sales Data Q4"
 ```
 
+**The key, and what a caller can do**:
+- Every tool call must carry the server's key, as `Authorization: Bearer <key>`. Choose it with the `AW_AGENTS_API_KEY` environment variable (or `OpenAPIAdapter(agent, api_key=...)`); otherwise the server makes a new one at each start and prints it.
+- The server takes calls from this machine only, a tunnel such as ngrok included. To take them from the network, pass `adapter.run(host="0.0.0.0")`.
+- Over HTTP, the download agent keeps to its download folder: `download_dir` is a folder inside it. Choose the folder with `DownloadAgent(default_download_dir=...)`.
+- Web pages cannot call the server from a browser unless you name them: `OpenAPIAdapter(agent, cors_origins=["https://my.example"])`.
+- Whoever has the key can have the server fetch any address it can reach, and fill its download folder. Keep the key for yourself: do not put it in a GPT you share.
+
 **Important Notes**:
 - **Local Testing**: ChatGPT servers can't access `localhost` from OpenAI's infrastructure
 - **For Remote Access**: 
   - Use ngrok: `ngrok http 8000` (provides a public URL)
   - Deploy to cloud service (AWS, GCP, Azure, Heroku)
-  - Use local network IP if on the same network
+  - Use local network IP if on the same network (with `host="0.0.0.0"`)
 
 **Production Deployment**:
-1. Deploy to cloud service with HTTPS
-2. Add authentication (API keys, OAuth)
+1. Deploy to cloud service with HTTPS, listening on the network: `--host 0.0.0.0`
+2. Set `AW_AGENTS_API_KEY` there
 3. Update Custom GPT actions with public URL
 
 ## Architecture
@@ -574,7 +582,7 @@ Show me what PDFs I've downloaded
 
 2. Create Custom GPT at https://chat.openai.com/gpts/editor
 
-3. Add actions using schema from: `http://localhost:8000/openapi.json`
+3. Add actions using schema from: `http://localhost:8000/openapi.json`, with API key authentication (Bearer) and the key the server prints
 
 4. For remote access, deploy to cloud or use ngrok:
    ```bash
@@ -649,14 +657,17 @@ which python  # Check which Python Claude is using
      # Use the ngrok URL in your Custom GPT actions
      ```
   2. **For production**: Deploy to cloud service (AWS, GCP, Azure, Heroku)
-  3. **Same network**: Use your local IP address
+  3. **Same network**: Use your local IP address, and `adapter.run(host="0.0.0.0")`
+
+**Problem**: Calls are answered with 401
+
+**Solution**: Give the action the server's key (Authentication: API Key, type Bearer). Set `AW_AGENTS_API_KEY` to keep the same key from one start to the next.
 
 **Problem**: Schema import fails
 
 **Solution**:
 1. Ensure server is running: `curl http://localhost:8000/openapi.json`
-2. Check for CORS issues (FastAPI handles this by default)
-3. Try manual schema paste instead of URL import
+2. Try manual schema paste instead of URL import
 
 ### General Issues
 
@@ -729,7 +740,7 @@ mypy aw_agents
 - [ ] Support for more platforms (Slack, Discord, etc.)
 - [ ] Agent composition and chaining
 - [ ] Persistent state management
-- [ ] Authentication and authorization
+- [ ] Per-user authentication and authorization (the HTTP server has one key)
 - [ ] Web UI for agent management
 - [ ] CLI tools for deployment
 
@@ -751,7 +762,7 @@ MIT License - see LICENSE file for details
 
 Built with:
 - [dol](https://github.com/i2mint/dol) - Storage abstractions
-- [graze](https://github.com/thorwhalen/graze) - Download and caching
+- [graze](https://github.com/thorwhalen/graze) - File name cleaning
 - [MCP](https://modelcontextprotocol.io/) - Model Context Protocol
 - [FastAPI](https://fastapi.tiangolo.com/) - Modern web framework
 

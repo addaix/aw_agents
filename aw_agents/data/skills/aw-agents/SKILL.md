@@ -37,7 +37,7 @@ result["path"], result["url"], result["warnings"], result["metadata"]
 engine.download_multiple(urls)  # one result per URL
 ```
 
-What it does for you: detects an HTML landing page and follows the real download link; rewrites GitHub and Hugging Face page URLs to their raw files; infers the extension from the content type when the URL has none; builds the file name from `context`. Read `result["warnings"]`: a landing page it could not resolve is reported there, not raised.
+What it does for you: detects an HTML landing page and follows the real download link; rewrites GitHub and Hugging Face page URLs to their raw files; infers the extension from the content type when the URL has none; builds the file name from `context`. A file already there is never written over: the new one gets a number (`report_2.pdf`), unless `force_redownload=True`; the same content again returns the file that has it. Read `result["warnings"]`: a landing page it could not resolve is reported there, not raised.
 
 ## Serve the download agent
 
@@ -92,6 +92,8 @@ OpenAPIAdapter(WordCount(), title="Word count").run(port=8000)  # ChatGPT
 
 ## Gotchas
 
+- Over HTTP, every tool call needs `Authorization: Bearer <key>`: the key in `AW_AGENTS_API_KEY`, or the new one the server prints at each start. The server listens on this machine only unless `run(host="0.0.0.0")`.
+- An agent can narrow what HTTP callers may do by overriding `for_remote_callers`; the download agent keeps them to its download folder (`DownloadAgent(default_download_dir=...)`).
 - The MCP server speaks over stdio: run it from Claude Desktop's config, not in a terminal you then type into.
 - ChatGPT custom GPT actions need an HTTPS URL it can reach: pass `--server-url` (a tunnel) so the OpenAPI schema names it.
 - `AW_AGENTS_DATA_DIR` (`aw_agents.util`, `djoin`) is the package's own data folder; downloads go to `~/Downloads` unless you pass `download_dir`.

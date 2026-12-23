@@ -5,6 +5,7 @@ This agent wraps the core download functionality and exposes it through
 the AgentBase interface for use with multiple chatbot platforms.
 """
 
+import copy
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
@@ -51,8 +52,20 @@ class DownloadAgent(AgentBase):
             default_download_dir=default_download_dir, **kwargs
         )
 
+    def for_remote_callers(self) -> "DownloadAgent":
+        """A copy of this agent, as it is now, kept to its default download directory."""
+        agent = copy.copy(self)
+        agent.engine = copy.copy(self.engine)
+        agent.engine.confined = True
+        return agent
+
     def get_tools(self) -> List[Dict[str, Any]]:
         """Return tool definitions for this agent."""
+        default_dir = (
+            "A folder inside the download folder. Default: the download folder"
+            if self.engine.confined
+            else "Default: ~/Downloads"
+        )
         return [
             {
                 "name": "download_content",
@@ -60,7 +73,8 @@ class DownloadAgent(AgentBase):
                     "Download content from a URL with intelligent handling. "
                     "Automatically detects landing pages and finds actual download links. "
                     "Handles PDFs, datasets, and other content types. "
-                    "Generates context-aware filenames. "
+                    "Generates context-aware filenames; when another file has the "
+                    "name, the new one gets a number. "
                     "Special support for GitHub, HuggingFace, Kaggle, and academic papers."
                 ),
                 "parameters": create_json_schema(
@@ -79,8 +93,7 @@ class DownloadAgent(AgentBase):
                         "download_dir": {
                             "type": "string",
                             "description": (
-                                "Optional: Directory to download to. "
-                                "Default: ~/Downloads"
+                                f"Optional: Directory to download to. {default_dir}"
                             ),
                         },
                         "filename": {
@@ -117,8 +130,7 @@ class DownloadAgent(AgentBase):
                         "download_dir": {
                             "type": "string",
                             "description": (
-                                "Optional: Directory to download to. "
-                                "Default: ~/Downloads"
+                                f"Optional: Directory to download to. {default_dir}"
                             ),
                         },
                     },
@@ -136,7 +148,7 @@ class DownloadAgent(AgentBase):
                         "download_dir": {
                             "type": "string",
                             "description": (
-                                "Optional: Directory to list. Default: ~/Downloads"
+                                f"Optional: Directory to list. {default_dir}"
                             ),
                         },
                         "pattern": {
@@ -229,11 +241,13 @@ class DownloadAgent(AgentBase):
             ).to_dict()
 
     def _list_downloads(
-        self, download_dir: Optional[str] = None, pattern: str = "*"
+        self, download_dir: Optional[str] = None, pattern: Optional[str] = None
     ) -> Dict[str, Any]:
         """List downloaded files."""
         try:
-            target_dir = Path(download_dir or self.engine.default_download_dir)
+            pattern = pattern or "*"
+            target_dir = self.engine.resolve_dir(download_dir)
+            self.engine.check_name(pattern)
 
             if not target_dir.exists():
                 return ToolExecutionResult.error_result(
@@ -250,6 +264,8 @@ class DownloadAgent(AgentBase):
                 }
                 for f in files
                 if f.is_file()
+                and self.engine.allows(f)
+                and not (f.name.startswith(".") and f.suffix == ".part")  # unfinished
             ]
 
             message = f"Found {len(file_list)} files in {target_dir}"
@@ -378,7 +394,9 @@ def _run_mcp_server():
         return 1
 
 
-def _run_api_server(port: int = 8000, server_url: Optional[str] = None):
+def _run_api_server(
+    port: int = 8000, server_url: Optional[str] = None, host: str = "127.0.0.1"
+):
     """Run the OpenAPI/FastAPI server for ChatGPT."""
     try:
         from aw_agents.adapters import OpenAPIAdapter
@@ -424,6 +442,8 @@ def _run_api_server(port: int = 8000, server_url: Optional[str] = None):
     print("   - Click 'Create new action'")
     if server_url:
         print(f"   - Import schema from: {server_url}/openapi.json")
+        print("   - Authentication: API key, type Bearer, with the server's key:")
+        print("     yours if you set AW_AGENTS_API_KEY, else the one shown below")
         print("   - ChatGPT can now call your agent!")
     else:
         print("   - You need a public URL (see ngrok instructions above)")
@@ -431,7 +451,7 @@ def _run_api_server(port: int = 8000, server_url: Optional[str] = None):
     if not server_url:
         print("3. Alternative: Deploy to a cloud service")
         print("   - Railway, Render, Fly.io, etc.")
-        print("   - Then use --server-url with your deployment URL")
+        print("   - Then use --host 0.0.0.0, and --server-url with your deployment URL")
     else:
         print("3. You're all set!")
         print(f"   - ChatGPT will use: {server_url}")
@@ -443,7 +463,7 @@ def _run_api_server(port: int = 8000, server_url: Optional[str] = None):
     print()
 
     try:
-        adapter.run(port=port)
+        adapter.run(host=host, port=port)
     except KeyboardInterrupt:
         print("\n\n✓ Server stopped")
         return 0
@@ -484,6 +504,12 @@ Examples:
         "--port", type=int, default=8000, help="Port for API server (default: 8000)"
     )
     parser.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help="Address the API server listens on (default: this machine only; "
+        "0.0.0.0 takes calls from the network)",
+    )
+    parser.add_argument(
         "--server-url",
         type=str,
         help="Server URL for OpenAPI schema (e.g., ngrok URL like https://abc123.ngrok.io)",
@@ -503,7 +529,9 @@ Examples:
     if args.mcp:
         return _run_mcp_server()
     elif args.api:
-        return _run_api_server(port=args.port, server_url=args.server_url)
+        return _run_api_server(
+            port=args.port, server_url=args.server_url, host=args.host
+        )
 
 
 if __name__ == "__main__":

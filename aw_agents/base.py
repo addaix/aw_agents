@@ -50,6 +50,14 @@ class AgentBase(ABC):
         """
         pass
 
+    def for_remote_callers(self) -> "AgentBase":
+        """
+        The agent that a network server exposes: this one, by default.
+
+        Override it to limit what callers on other machines can do.
+        """
+        return self
+
     def get_metadata(self) -> Dict[str, Any]:
         """
         Get agent metadata.
