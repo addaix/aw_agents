@@ -789,7 +789,9 @@ class DownloadEngine:
             if not user_provided_filename:
                 filename = _shorten_filename(filename)
             named_path = _path_inside(target_dir, filename)
-            if not self.allows(named_path):  # a link may have come since the first check
+            if not self.allows(
+                named_path
+            ):  # a link may have come since the first check
                 raise _leads_outside(filename)
             target_dir.mkdir(parents=True, exist_ok=True)
             file_path, written = _save(
