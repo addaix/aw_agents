@@ -53,7 +53,7 @@ class DownloadAgent(AgentBase):
         )
 
     def for_remote_callers(self) -> "DownloadAgent":
-        """This agent, kept to its default download directory."""
+        """A copy of this agent, as it is now, kept to its default download directory."""
         agent = copy.copy(self)
         agent.engine = copy.copy(self.engine)
         agent.engine.confined = True
@@ -68,7 +68,8 @@ class DownloadAgent(AgentBase):
                     "Download content from a URL with intelligent handling. "
                     "Automatically detects landing pages and finds actual download links. "
                     "Handles PDFs, datasets, and other content types. "
-                    "Generates context-aware filenames. "
+                    "Generates context-aware filenames; when another file has the "
+                    "name, the new one gets a number. "
                     "Special support for GitHub, HuggingFace, Kaggle, and academic papers."
                 ),
                 "parameters": create_json_schema(
@@ -237,11 +238,13 @@ class DownloadAgent(AgentBase):
             ).to_dict()
 
     def _list_downloads(
-        self, download_dir: Optional[str] = None, pattern: str = "*"
+        self, download_dir: Optional[str] = None, pattern: Optional[str] = None
     ) -> Dict[str, Any]:
         """List downloaded files."""
         try:
+            pattern = pattern or "*"
             target_dir = self.engine.resolve_dir(download_dir)
+            self.engine.check_name(pattern)
 
             if not target_dir.exists():
                 return ToolExecutionResult.error_result(
@@ -386,7 +389,9 @@ def _run_mcp_server():
         return 1
 
 
-def _run_api_server(port: int = 8000, server_url: Optional[str] = None):
+def _run_api_server(
+    port: int = 8000, server_url: Optional[str] = None, host: str = "127.0.0.1"
+):
     """Run the OpenAPI/FastAPI server for ChatGPT."""
     try:
         from aw_agents.adapters import OpenAPIAdapter
@@ -432,7 +437,8 @@ def _run_api_server(port: int = 8000, server_url: Optional[str] = None):
     print("   - Click 'Create new action'")
     if server_url:
         print(f"   - Import schema from: {server_url}/openapi.json")
-        print("   - Authentication: API key, type Bearer, with the key shown below")
+        print("   - Authentication: API key, type Bearer, with the server's key:")
+        print("     yours if you set AW_AGENTS_API_KEY, else the one shown below")
         print("   - ChatGPT can now call your agent!")
     else:
         print("   - You need a public URL (see ngrok instructions above)")
@@ -440,7 +446,7 @@ def _run_api_server(port: int = 8000, server_url: Optional[str] = None):
     if not server_url:
         print("3. Alternative: Deploy to a cloud service")
         print("   - Railway, Render, Fly.io, etc.")
-        print("   - Then use --server-url with your deployment URL")
+        print("   - Then use --host 0.0.0.0, and --server-url with your deployment URL")
     else:
         print("3. You're all set!")
         print(f"   - ChatGPT will use: {server_url}")
@@ -452,7 +458,7 @@ def _run_api_server(port: int = 8000, server_url: Optional[str] = None):
     print()
 
     try:
-        adapter.run(port=port)
+        adapter.run(host=host, port=port)
     except KeyboardInterrupt:
         print("\n\n✓ Server stopped")
         return 0
@@ -493,6 +499,12 @@ Examples:
         "--port", type=int, default=8000, help="Port for API server (default: 8000)"
     )
     parser.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help="Address the API server listens on (default: this machine only; "
+        "0.0.0.0 takes calls from the network)",
+    )
+    parser.add_argument(
         "--server-url",
         type=str,
         help="Server URL for OpenAPI schema (e.g., ngrok URL like https://abc123.ngrok.io)",
@@ -512,7 +524,9 @@ Examples:
     if args.mcp:
         return _run_mcp_server()
     elif args.api:
-        return _run_api_server(port=args.port, server_url=args.server_url)
+        return _run_api_server(
+            port=args.port, server_url=args.server_url, host=args.host
+        )
 
 
 if __name__ == "__main__":

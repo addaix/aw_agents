@@ -9,7 +9,7 @@ This agent can download content from URLs with special handling for:
 """
 
 from email.message import Message
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Optional, Union, List, Dict, Any, TYPE_CHECKING
 from collections.abc import Iterable
 from urllib.parse import urlparse, urljoin
@@ -151,9 +151,22 @@ def _numbered(name: str, number: int) -> str:
     return stem.encode()[: MAX_FILENAME_BYTES - len(end)].decode(errors="ignore") + end
 
 
-def _claim_path(path: Path, content: Path) -> Path:
+def _same_content(content: Path, path: Path) -> bool:
+    """Whether `path` is a file with this content. An empty one may be a claimed name."""
+    try:
+        return (
+            path.is_file()
+            and path.stat().st_size > 0
+            and filecmp.cmp(content, path, shallow=False)
+        )
+    except OSError:  # not readable
+        return False
+
+
+def _claim_path(path: Path, content: Path) -> tuple[Path, bool]:
     """
-    `path`, or else its first numbered variant, that is free or already holds `content`.
+    `path`, or else its first numbered variant, that is free or already holds `content`;
+    and whether it was free.
 
     A free one is created at once, empty, so that no other download takes it.
     """
@@ -163,12 +176,12 @@ def _claim_path(path: Path, content: Path) -> Path:
             candidate = path.with_name(_numbered(path.name, number))
         try:
             candidate.open("x").close()
-            return candidate
+            return candidate, True
         except (FileExistsError, PermissionError):  # the latter: a folder, on Windows
             if not candidate.exists() and not candidate.is_symlink():
                 raise
-            if candidate.is_file() and filecmp.cmp(content, candidate, shallow=False):
-                return candidate
+            if _same_content(content, candidate):
+                return candidate, False
 
 
 def _save(chunks: Iterable[bytes], path: Path, *, overwrite: bool = False) -> Path:
@@ -176,24 +189,42 @@ def _save(chunks: Iterable[bytes], path: Path, *, overwrite: bool = False) -> Pa
     Write `chunks` to a file and return its path: `path`, or a numbered variant of it
     when another file is there, unless `overwrite`.
 
-    The file gets its name once it is complete: a failure leaves nothing behind.
+    The file gets its content once it is complete: a failure leaves nothing behind.
     """
     handle, part_name = tempfile.mkstemp(dir=path.parent, prefix=".", suffix=".part")
     part = Path(part_name)
+    created = False
     try:
         with os.fdopen(handle, "wb") as f:
             for chunk in chunks:
                 f.write(chunk)
         if overwrite:
+            created = not path.exists()
             path.touch()
         else:
-            path = _claim_path(path, part)
-        if not filecmp.cmp(part, path, shallow=False):
+            path, created = _claim_path(path, part)
+        if overwrite or created:
             shutil.copymode(path, part)
             os.replace(part, path.resolve())
+            created = False
     finally:
         part.unlink(missing_ok=True)
+        if created:
+            path.resolve().unlink(missing_ok=True)
     return path
+
+
+def _is_plain(name: Union[str, Path]) -> bool:
+    """
+    Whether a path only goes down from where it starts, on any system.
+
+    >>> _is_plain("papers/new"), _is_plain("*.pdf")
+    (True, True)
+    >>> [_is_plain(x) for x in ("a/../b", "/etc", "~/x", "C:x", r"\\\\host\\share")]
+    [False, False, False, False, False]
+    """
+    path = PureWindowsPath(name)  # reads both kinds of separator
+    return not (path.anchor or ".." in path.parts or str(name).startswith("~"))
 
 
 def _path_inside(folder: Path, filename: Union[str, Path]) -> Path:
@@ -206,7 +237,10 @@ def _path_inside(folder: Path, filename: Union[str, Path]) -> Path:
     ValueError: The file name '../x.pdf' leads outside the download folder
     """
     path = folder / filename
-    if not path.resolve().is_relative_to(folder.resolve()):
+    resolved, resolved_folder = path.resolve(), folder.resolve()
+    if resolved == resolved_folder:
+        raise ValueError(f"{str(filename)!r} is the download folder, not a file name")
+    if not resolved.is_relative_to(resolved_folder):
         raise ValueError(
             f"The file name {str(filename)!r} leads outside the download folder"
         )
@@ -350,6 +384,10 @@ def _remove_url_crap(url: str) -> str:
     return url
 
 
+def _leads_outside(name: Union[str, Path]) -> ValueError:
+    return ValueError(f"{str(name)!r} leads outside the download folder")
+
+
 class DownloadEngine:
     """
     Core download engine with smart link handling and context-aware naming.
@@ -377,8 +415,8 @@ class DownloadEngine:
             timeout: Request timeout in seconds
             max_redirects: Maximum number of redirects to follow
             extension_router: Custom extension router (uses default if None)
-            confined: Keep to the default directory: a relative `download_dir` is
-                a folder in it, and one that leads outside is refused
+            confined: Keep to the default directory: `download_dir`, `filename` and
+                patterns only go down from it (no "..", "~" or absolute path)
         """
         self.default_download_dir = Path(default_download_dir or _get_home_downloads())
         self.user_agent = user_agent
@@ -407,18 +445,22 @@ class DownloadEngine:
         >>> engine.resolve_dir("../papers")
         Traceback (most recent call last):
           ...
-        ValueError: The folder '../papers' leads outside the download folder
+        ValueError: '../papers' leads outside the download folder
         """
         if not download_dir:
             return self.default_download_dir
         if not self.confined:
             return Path(download_dir)
-        folder = self.default_download_dir / Path(download_dir).expanduser()
-        if not self.allows(folder):
-            raise ValueError(
-                f"The folder {str(download_dir)!r} leads outside the download folder"
-            )
+        self.check_name(download_dir)
+        folder = self.default_download_dir / download_dir
+        if not self.allows(folder):  # by a link
+            raise _leads_outside(download_dir)
         return folder
+
+    def check_name(self, name: Union[str, Path]) -> None:
+        """Raise if a caller may not use this folder, file name or pattern."""
+        if self.confined and not _is_plain(name):
+            raise _leads_outside(name)
 
     def allows(self, path: Path) -> bool:
         """Whether a caller may reach `path`, links followed."""
@@ -678,6 +720,10 @@ class DownloadEngine:
             >>> # result = engine.download("https://example.com/paper.pdf", context="ML Paper")
             >>> # print(result['path'])
         """
+        target_dir = self.resolve_dir(download_dir)
+        if filename:
+            self.check_name(filename)
+
         url = _remove_url_crap(url)
 
         warnings = []
@@ -687,8 +733,6 @@ class DownloadEngine:
         if warning:
             warnings.append(warning)
 
-        # Determine download directory
-        target_dir = self.resolve_dir(download_dir)
         target_dir.mkdir(parents=True, exist_ok=True)
 
         # Generate filename if not provided

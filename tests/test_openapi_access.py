@@ -23,7 +23,10 @@ class Recorder(AgentBase):
 
     def get_tools(self):
         schema = create_json_schema({"text": {"type": "string"}}, required=["text"])
-        return [{"name": "take_note", "description": "Note.", "parameters": schema}]
+        return [
+            {"name": name, "description": "Note.", "parameters": schema}
+            for name in ("take_note", "take_another")
+        ]
 
     def execute_tool(self, name, arguments):
         self.calls.append(arguments)
@@ -35,10 +38,8 @@ def no_key_in_the_environment(monkeypatch):
     monkeypatch.delenv("AW_AGENTS_API_KEY", raising=False)
 
 
-def _post(adapter, headers=None):
-    return TestClient(adapter.app).post(
-        "/take-note", json={"text": "x"}, headers=headers or {}
-    )
+def _post(adapter, headers=None, path="/take-note"):
+    return TestClient(adapter.app).post(path, json={"text": "x"}, headers=headers or {})
 
 
 @pytest.mark.parametrize(
@@ -48,6 +49,7 @@ def _post(adapter, headers=None):
         {"Authorization": "Bearer"},
         {"Authorization": "Bearer another-key"},
         {"Authorization": f"Bearer {KEY}x"},
+        {"Authorization": f"Bearer {KEY[:-1]}"},
         {"Authorization": f"Basic {KEY}"},
         {"Authorization": KEY},
         {"Authorization": "Bearer cl\u00e9".encode()},
@@ -55,10 +57,12 @@ def _post(adapter, headers=None):
 )
 def test_a_call_without_the_key_is_refused(headers):
     agent = Recorder()
-    response = _post(OpenAPIAdapter(agent, api_key=KEY), headers)
-    assert response.status_code == 401
-    assert response.headers["www-authenticate"] == "Bearer"
-    assert KEY not in response.text
+    adapter = OpenAPIAdapter(agent, api_key=KEY)
+    for path in ("/take-note", "/take-another"):
+        response = _post(adapter, headers, path)
+        assert response.status_code == 401
+        assert response.headers["www-authenticate"] == "Bearer"
+        assert KEY not in response.text
     assert agent.calls == []
 
 
@@ -75,7 +79,20 @@ def test_the_key_comes_from_the_argument_then_the_environment(monkeypatch):
     assert OpenAPIAdapter(Recorder(), api_key=KEY).api_key == KEY
 
 
-@pytest.mark.parametrize("unset", [None, ""])
+def test_a_key_is_what_a_header_can_carry():
+    assert OpenAPIAdapter(Recorder(), api_key=f" {KEY}\n").api_key == KEY
+    for key in ("cl\u00e9", "two words", "a\nb"):
+        with pytest.raises(ValueError) as error:
+            OpenAPIAdapter(Recorder(), api_key=key)
+        assert key not in str(error.value)
+
+
+def test_the_key_does_not_change_once_the_server_is_made():
+    with pytest.raises(AttributeError):
+        OpenAPIAdapter(Recorder(), api_key=KEY).api_key = ""
+
+
+@pytest.mark.parametrize("unset", [None, "", "  "])
 def test_without_a_key_a_new_one_is_made(monkeypatch, unset):
     if unset is not None:
         monkeypatch.setenv("AW_AGENTS_API_KEY", unset)
@@ -105,7 +122,37 @@ def test_web_pages_are_let_in_by_name():
     page = "https://page.example"
     assert allowed(page) is None
     assert allowed(page, cors_origins=[page]) == page
+    assert allowed(page, cors_origins=page) == page
     assert allowed("https://other.example", cors_origins=[page]) is None
+
+
+def test_a_named_page_can_send_the_key():
+    page = "https://page.example"
+    adapter = OpenAPIAdapter(Recorder(), api_key=KEY, cors_origins=[page])
+    response = TestClient(adapter.app).options(
+        "/take-note",
+        headers={
+            "Origin": page,
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "authorization",
+        },
+    )
+    assert response.status_code == 200
+    assert "authorization" in response.headers["access-control-allow-headers"]
+    assert "access-control-allow-credentials" not in response.headers
+
+
+@pytest.mark.parametrize(
+    "arguments, host", [([], "127.0.0.1"), (["--host", "::"], "::")]
+)
+def test_the_download_command_takes_a_host(monkeypatch, arguments, host):
+    from aw_agents.agents.download import agent
+
+    runs = []
+    monkeypatch.setattr(openapi.uvicorn, "run", lambda app, **kw: runs.append(kw))
+    monkeypatch.setattr("sys.argv", ["agent", "--api", *arguments])
+    agent.main()
+    assert runs == [{"host": host, "port": 8000}]
 
 
 def test_the_served_download_agent_keeps_to_its_folder(tmp_path):

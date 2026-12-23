@@ -275,6 +275,7 @@ Context: "Sales Data Q4"
 - The server takes calls from this machine only, a tunnel such as ngrok included. To take them from the network, pass `adapter.run(host="0.0.0.0")`.
 - Over HTTP, the download agent keeps to its download folder: `download_dir` is a folder inside it. Choose the folder with `DownloadAgent(default_download_dir=...)`.
 - Web pages cannot call the server from a browser unless you name them: `OpenAPIAdapter(agent, cors_origins=["https://my.example"])`.
+- Whoever has the key can have the server fetch any address it can reach, and fill its download folder. Keep the key for yourself: do not put it in a GPT you share.
 
 **Important Notes**:
 - **Local Testing**: ChatGPT servers can't access `localhost` from OpenAI's infrastructure
@@ -284,7 +285,7 @@ Context: "Sales Data Q4"
   - Use local network IP if on the same network (with `host="0.0.0.0"`)
 
 **Production Deployment**:
-1. Deploy to cloud service with HTTPS
+1. Deploy to cloud service with HTTPS, listening on the network: `--host 0.0.0.0`
 2. Set `AW_AGENTS_API_KEY` there
 3. Update Custom GPT actions with public URL
 

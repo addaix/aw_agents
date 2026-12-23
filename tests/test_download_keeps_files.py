@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from aw_agents.agents.download import DownloadAgent
+from aw_agents.agents.download import download_core
 from aw_agents.agents.download.download_core import DownloadEngine
 
 
@@ -23,7 +24,9 @@ def server():
         def do_HEAD(self):
             body = server.pages[self.path]
             self.send_response(200)
-            self.send_header('Content-Type', 'text/csv')
+            is_csv = self.path.endswith('.csv')
+            kind = 'text/csv' if is_csv else 'application/octet-stream'
+            self.send_header('Content-Type', kind)
             length = len(body) + (100 if self.path == server.cut else 0)
             self.send_header('Content-Length', str(length))
             self.end_headers()
@@ -36,7 +39,11 @@ def server():
             pass
 
     server = HTTPServer(('127.0.0.1', 0), Handler)
-    server.pages = {'/a/data.csv': b'from a', '/b/data.csv': b'from b'}
+    server.pages = {
+        '/a/data.csv': b'from a',
+        '/b/data.csv': b'from b',
+        '/a/plain': b'\x00\x01',
+    }
     server.cut = None
     server.url = lambda path: f'http://127.0.0.1:{server.server_port}{path}'
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -95,6 +102,62 @@ def test_force_redownload_writes_over(server, engine, tmp_path):
 
 
 @pytest.mark.parametrize('force', [False, True])
+def test_a_file_that_cannot_be_put_in_place_leaves_nothing(
+    server, engine, tmp_path, monkeypatch, force
+):
+    def _refuse(*args):
+        raise PermissionError('in use')
+
+    with monkeypatch.context() as m:
+        m.setattr(download_core.os, 'replace', _refuse)
+        for _ in range(2):
+            with pytest.raises(RuntimeError):
+                engine.download(server.url('/a/data.csv'), force_redownload=force)
+    assert _contents(tmp_path) == {}
+
+
+def test_an_empty_file_is_not_taken_for_the_same_content(server, engine, tmp_path):
+    """It may be the name that another download has just taken."""
+    server.pages['/a/data.csv'] = b''
+    (tmp_path / 'data.csv').touch()
+    path = Path(engine.download(server.url('/a/data.csv'))['path'])
+    assert path.name == 'data_2.csv'
+
+
+@pytest.mark.parametrize('name', ['.', './', 'sub/..'])
+def test_the_folder_itself_is_no_file_name(server, engine, tmp_path, name):
+    folder = tmp_path / 'in'
+    (folder / 'sub').mkdir(parents=True)
+    for force in (False, True):
+        with pytest.raises((RuntimeError, ValueError)):
+            engine.download(
+                server.url('/a/plain'),
+                filename=name,
+                download_dir=folder,
+                force_redownload=force,
+            )
+    assert [p.name for p in tmp_path.iterdir()] == ['in']
+    assert [p.name for p in folder.iterdir()] == ['sub']
+
+
+def test_a_long_name_keeps_room_for_its_number(server, engine, tmp_path):
+    name = 'x' * 251 + '.csv'
+    (tmp_path / name).write_bytes(b'precious')
+    path = Path(engine.download(server.url('/a/data.csv'), filename=name)['path'])
+    assert len(path.name) == 255 and path.name.endswith('_2.csv')
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='symbolic links need a right there')
+def test_force_redownload_writes_to_what_a_link_names(server, engine, tmp_path):
+    (tmp_path / 'other').mkdir()
+    (tmp_path / 'other' / 'real.csv').write_bytes(b'older')
+    (tmp_path / 'data.csv').symlink_to(tmp_path / 'other' / 'real.csv')
+    engine.download(server.url('/a/data.csv'), force_redownload=True)
+    assert (tmp_path / 'data.csv').is_symlink()
+    assert (tmp_path / 'other' / 'real.csv').read_bytes() == b'from a'
+
+
+@pytest.mark.parametrize('force', [False, True])
 def test_a_failed_download_changes_nothing(server, engine, tmp_path, force):
     server.cut = '/a/data.csv'
     (tmp_path / 'data.csv').write_bytes(b'precious')
@@ -144,18 +207,36 @@ def test_a_remote_caller_stays_in_the_download_folder(server, folder, tmp_path):
     assert inside['success']
     assert (folder / 'papers' / 'new' / 'data.csv').read_bytes() == b'from a'
 
-    for elsewhere in ('..', '../other', str(tmp_path), 'papers/../../other'):
+    for elsewhere in (
+        '..',
+        '../other',
+        str(tmp_path),
+        str(folder),
+        'papers/../../other',
+        '../made/../downloads',
+        'papers\\..\\x',
+        '~/x',
+        'C:x',
+        r'\\host\share',
+    ):
         for tool, address in (
             ('download_content', {'url': url}),
             ('download_multiple', {'urls': [url]}),
         ):
             result = _call(agent, tool, download_dir=elsewhere, **address)
             assert 'outside the download folder' in str(result)
-        assert not _call(agent, 'list_downloads', download_dir=elsewhere)['success']
+        for argument in ('download_dir', 'pattern'):
+            listed = _call(agent, 'list_downloads', **{argument: elsewhere})
+            assert not listed['success']
+            assert 'outside the download folder' in listed['message']
+        named = _call(agent, 'download_content', url=url, filename=elsewhere)
+        assert not named['success']
     assert sorted(p.name for p in tmp_path.iterdir()) == ['downloads', 'outside.csv']
 
-    listed = _call(agent, 'list_downloads', pattern='../*')
-    assert listed['data']['files'] == []
+    assert not _call(agent, 'list_downloads', pattern='../*/../downloads/*')['success']
+    for arguments in ({'pattern': 'papers/*/*'}, {'download_dir': 'papers/new'}):
+        listed = _call(agent, 'list_downloads', **arguments)
+        assert [f['name'] for f in listed['data']['files']] == ['data.csv']
 
 
 @pytest.mark.skipif(os.name == 'nt', reason='symbolic links need a right there')

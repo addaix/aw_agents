@@ -8,6 +8,7 @@ with OpenAPI spec for use with ChatGPT Custom GPTs.
 from __future__ import annotations
 
 import os
+import re
 import secrets
 from collections.abc import Sequence
 from typing import Any, Dict, Optional
@@ -76,10 +77,11 @@ class OpenAPIAdapter:
             )
 
         self.agent = agent.for_remote_callers()
-        self.api_key = api_key or os.environ.get(API_KEY_ENV_VAR)
-        self._new_key = not self.api_key
-        if self._new_key:
-            self.api_key = secrets.token_urlsafe(32)
+        key = (api_key or os.environ.get(API_KEY_ENV_VAR) or "").strip()
+        self._new_key = not key
+        self._api_key = key or secrets.token_urlsafe(32)
+        if not re.fullmatch("[!-~]+", self._api_key):  # what a header can carry
+            raise ValueError("The API key must be ASCII characters, without spaces")
 
         # Get metadata from agent
         metadata = agent.get_metadata()
@@ -91,6 +93,8 @@ class OpenAPIAdapter:
             version=version or metadata.get("version", "1.0.0"),
         )
 
+        if isinstance(cors_origins, str):
+            cors_origins = [cors_origins]
         if cors_origins:
             self.app.add_middleware(
                 CORSMiddleware,
@@ -101,6 +105,11 @@ class OpenAPIAdapter:
 
         self.server_url = server_url
         self._setup_routes()
+
+    @property
+    def api_key(self) -> str:
+        """The key callers must send."""
+        return self._api_key
 
     def _setup_routes(self):
         """Set up FastAPI routes from agent tools."""
@@ -249,7 +258,10 @@ class OpenAPIAdapter:
         self.app.openapi = lambda: self._customize_openapi_schema(host, port)
         if self._new_key:
             print(f"API key for this run: {self.api_key}")
-            print(f"  To keep one key, set {API_KEY_ENV_VAR} before you start.")
+            print(
+                f"  To keep one key, set {API_KEY_ENV_VAR} before you start.",
+                flush=True,
+            )
         uvicorn.run(self.app, host=host, port=port, **kwargs)
 
 
