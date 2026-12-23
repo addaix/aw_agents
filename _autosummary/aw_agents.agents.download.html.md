@@ -96,8 +96,9 @@ Download content from a URL with smart handling.
   * **download_dir** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path), [`None`](https://docs.python.org/3/builtins/constants.html#None)]) – Directory to download to (default: self.default_download_dir)
   * **filename** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Override automatic filename generation (a name inside
     the download folder; a subfolder in it must exist)
-  * **force_redownload** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Write over a file that already has the name. By
-    default that file is left, and this one gets a number (`x_2.pdf`)
+  * **force_redownload** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Replace a file that already has the name. A new file takes
+    its place once it is complete; nothing is written into the old one. By
+    default the old file is left, and this one gets a number (`x_2.pdf`)
 * **Returns:**
   - ‘path’: Path to downloaded file
   - ’url’: Final URL downloaded from
