@@ -204,6 +204,9 @@ def _save(
     handle, part_name = tempfile.mkstemp(dir=path.parent, prefix=".", suffix=".part")
     part = Path(part_name)
     created = False
+    # The file a link leads to is replaced only on request: a name claimed below is that
+    # of a new file, so a link found there later is somebody else's.
+    final = path.resolve() if overwrite else path
     try:
         with os.fdopen(handle, "wb") as f:
             for chunk in chunks:
@@ -213,17 +216,17 @@ def _save(
             with path.open("ab") as f:  # raises when the file may not be written
                 mode = os.fstat(f.fileno()).st_mode
         else:
-            path, mode = _claim_path(path, part)
+            final, mode = _claim_path(path, part)
             created = mode is not None
         if mode is not None:
             part.chmod(stat.S_IMODE(mode))
-            os.replace(part, path.resolve())
+            os.replace(part, final)
             created = False
     finally:
         part.unlink(missing_ok=True)
         if created:
-            path.resolve().unlink(missing_ok=True)
-    return path, mode is not None
+            final.unlink(missing_ok=True)
+    return path if overwrite else final, mode is not None
 
 
 def _is_plain(name: Union[str, Path]) -> bool:
@@ -786,6 +789,8 @@ class DownloadEngine:
             if not user_provided_filename:
                 filename = _shorten_filename(filename)
             named_path = _path_inside(target_dir, filename)
+            if not self.allows(named_path):  # a link may have come since the first check
+                raise _leads_outside(filename)
             target_dir.mkdir(parents=True, exist_ok=True)
             file_path, written = _save(
                 itertools.chain([first_chunk], chunk_iter),
