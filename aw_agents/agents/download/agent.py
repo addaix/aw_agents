@@ -5,6 +5,7 @@ This agent wraps the core download functionality and exposes it through
 the AgentBase interface for use with multiple chatbot platforms.
 """
 
+import copy
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
@@ -50,6 +51,13 @@ class DownloadAgent(AgentBase):
         self.engine = DownloadEngine(
             default_download_dir=default_download_dir, **kwargs
         )
+
+    def for_remote_callers(self) -> "DownloadAgent":
+        """This agent, kept to its default download directory."""
+        agent = copy.copy(self)
+        agent.engine = copy.copy(self.engine)
+        agent.engine.confined = True
+        return agent
 
     def get_tools(self) -> List[Dict[str, Any]]:
         """Return tool definitions for this agent."""
@@ -233,7 +241,7 @@ class DownloadAgent(AgentBase):
     ) -> Dict[str, Any]:
         """List downloaded files."""
         try:
-            target_dir = Path(download_dir or self.engine.default_download_dir)
+            target_dir = self.engine.resolve_dir(download_dir)
 
             if not target_dir.exists():
                 return ToolExecutionResult.error_result(
@@ -249,7 +257,7 @@ class DownloadAgent(AgentBase):
                     "size_formatted": self._format_size(f.stat().st_size),
                 }
                 for f in files
-                if f.is_file()
+                if f.is_file() and self.engine.allows(f)
             ]
 
             message = f"Found {len(file_list)} files in {target_dir}"
@@ -424,6 +432,7 @@ def _run_api_server(port: int = 8000, server_url: Optional[str] = None):
     print("   - Click 'Create new action'")
     if server_url:
         print(f"   - Import schema from: {server_url}/openapi.json")
+        print("   - Authentication: API key, type Bearer, with the key shown below")
         print("   - ChatGPT can now call your agent!")
     else:
         print("   - You need a public URL (see ngrok instructions above)")

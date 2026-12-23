@@ -104,6 +104,7 @@ That's it! The agent will:
    - Create a new GPT
    - Add instructions about helping users download files
    - Add action using schema from: `http://localhost:8000/openapi.json`
+   - Set its authentication to API key, type Bearer, with the key the server prints
 
 **Note**: Install FastAPI first if needed: `pip install -e .[api]`
 

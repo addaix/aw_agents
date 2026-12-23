@@ -1,0 +1,183 @@
+"""A download never writes over another file, unless it is asked to.
+
+Every response here comes from a server on this machine.
+"""
+
+import os
+import stat
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+import pytest
+
+from aw_agents.agents.download import DownloadAgent
+from aw_agents.agents.download.download_core import DownloadEngine
+
+
+@pytest.fixture
+def server():
+    """Serves `pages[path]`; `cut` names a path whose answer stops half-way."""
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_HEAD(self):
+            body = server.pages[self.path]
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/csv')
+            length = len(body) + (100 if self.path == server.cut else 0)
+            self.send_header('Content-Length', str(length))
+            self.end_headers()
+
+        def do_GET(self):
+            self.do_HEAD()
+            self.wfile.write(server.pages[self.path])
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(('127.0.0.1', 0), Handler)
+    server.pages = {'/a/data.csv': b'from a', '/b/data.csv': b'from b'}
+    server.cut = None
+    server.url = lambda path: f'http://127.0.0.1:{server.server_port}{path}'
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield server
+    server.shutdown()
+    server.server_close()
+
+
+@pytest.fixture
+def engine(tmp_path):
+    return DownloadEngine(default_download_dir=tmp_path)
+
+
+def _contents(folder: Path) -> dict:
+    return {p.name: p.read_bytes() for p in folder.iterdir()}
+
+
+def test_two_addresses_with_one_last_part_give_two_files(server, engine, tmp_path):
+    first, second = engine.download_multiple(
+        [server.url('/a/data.csv'), server.url('/b/data.csv')]
+    )
+    assert Path(first['path']) == tmp_path / 'data.csv'
+    assert Path(second['path']) == tmp_path / 'data_2.csv'
+    assert _contents(tmp_path) == {'data.csv': b'from a', 'data_2.csv': b'from b'}
+    assert not first['warnings']
+    assert any('data_2.csv' in w for w in second['warnings'])
+
+
+@pytest.mark.parametrize('names', [{'context': 'My data'}, {'filename': 'mine.csv'}])
+def test_a_file_that_was_there_is_kept(server, engine, tmp_path, names):
+    name = 'My_data.csv' if 'context' in names else 'mine.csv'
+    (tmp_path / name).write_bytes(b'precious')
+    (tmp_path / name.replace('.', '_2.')).mkdir()
+
+    path = Path(engine.download(server.url('/a/data.csv'), **names)['path'])
+    assert path.name == name.replace('.', '_3.')
+    assert path.read_bytes() == b'from a'
+    assert (tmp_path / name).read_bytes() == b'precious'
+
+
+def test_the_same_content_is_not_stored_twice(server, engine, tmp_path):
+    paths = {engine.download(server.url('/a/data.csv'))['path'] for _ in range(2)}
+    assert paths == {str(tmp_path / 'data.csv')}
+    # also when it has a numbered name
+    for _ in range(2):
+        result = engine.download(server.url('/b/data.csv'))
+        assert Path(result['path']).name == 'data_2.csv'
+    assert len(_contents(tmp_path)) == 2
+
+
+def test_force_redownload_writes_over(server, engine, tmp_path):
+    (tmp_path / 'data.csv').write_bytes(b'an older, longer version')
+    result = engine.download(server.url('/a/data.csv'), force_redownload=True)
+    assert Path(result['path']) == tmp_path / 'data.csv'
+    assert _contents(tmp_path) == {'data.csv': b'from a'}
+
+
+@pytest.mark.parametrize('force', [False, True])
+def test_a_failed_download_changes_nothing(server, engine, tmp_path, force):
+    server.cut = '/a/data.csv'
+    (tmp_path / 'data.csv').write_bytes(b'precious')
+    with pytest.raises(RuntimeError):
+        engine.download(server.url('/a/data.csv'), force_redownload=force)
+    assert _contents(tmp_path) == {'data.csv': b'precious'}
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='POSIX file modes')
+def test_a_download_has_the_usual_file_mode(server, engine, tmp_path):
+    usual = tmp_path / 'usual'
+    usual.touch()
+    path = Path(engine.download(server.url('/a/data.csv'))['path'])
+    assert stat.S_IMODE(path.stat().st_mode) == stat.S_IMODE(usual.stat().st_mode)
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='symbolic links need a right there')
+def test_a_link_with_the_name_is_kept(server, engine, tmp_path):
+    (tmp_path / 'data.csv').symlink_to(tmp_path / 'not_there')
+    path = Path(engine.download(server.url('/a/data.csv'))['path'])
+    assert path.name == 'data_2.csv'
+    assert (tmp_path / 'data.csv').is_symlink()
+
+
+# --------------------------------------------------------------------------- #
+# An agent kept to its folder
+# --------------------------------------------------------------------------- #
+
+
+@pytest.fixture
+def folder(tmp_path):
+    folder = tmp_path / 'downloads'
+    folder.mkdir()
+    (tmp_path / 'outside.csv').write_bytes(b'outside')
+    return folder
+
+
+def _call(agent, tool, **arguments):
+    return agent.execute_tool(tool, arguments)
+
+
+def test_a_remote_caller_stays_in_the_download_folder(server, folder, tmp_path):
+    agent = DownloadAgent(default_download_dir=folder).for_remote_callers()
+    url = server.url('/a/data.csv')
+
+    inside = _call(agent, 'download_content', url=url, download_dir='papers/new')
+    assert inside['success']
+    assert (folder / 'papers' / 'new' / 'data.csv').read_bytes() == b'from a'
+
+    for elsewhere in ('..', '../other', str(tmp_path), 'papers/../../other'):
+        for tool, address in (
+            ('download_content', {'url': url}),
+            ('download_multiple', {'urls': [url]}),
+        ):
+            result = _call(agent, tool, download_dir=elsewhere, **address)
+            assert 'outside the download folder' in str(result)
+        assert not _call(agent, 'list_downloads', download_dir=elsewhere)['success']
+    assert sorted(p.name for p in tmp_path.iterdir()) == ['downloads', 'outside.csv']
+
+    listed = _call(agent, 'list_downloads', pattern='../*')
+    assert listed['data']['files'] == []
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='symbolic links need a right there')
+def test_a_link_does_not_lead_a_remote_caller_out(server, folder, tmp_path):
+    (tmp_path / 'other').mkdir()
+    (folder / 'link').symlink_to(tmp_path / 'other')
+    (folder / 'file').symlink_to(tmp_path / 'outside.csv')
+    agent = DownloadAgent(default_download_dir=folder).for_remote_callers()
+
+    url = server.url('/a/data.csv')
+    assert not _call(agent, 'download_content', url=url, download_dir='link')['success']
+    assert _call(agent, 'list_downloads')['data']['files'] == []
+    assert list((tmp_path / 'other').iterdir()) == []
+
+
+def test_the_agent_itself_is_not_limited(server, folder, tmp_path):
+    agent = DownloadAgent(default_download_dir=folder)
+    agent.for_remote_callers()
+    result = _call(
+        agent,
+        'download_content',
+        url=server.url('/a/data.csv'),
+        download_dir=str(tmp_path / 'other'),
+    )
+    assert Path(result['data']['path']) == tmp_path / 'other' / 'data.csv'

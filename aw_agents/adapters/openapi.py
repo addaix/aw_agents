@@ -7,12 +7,16 @@ with OpenAPI spec for use with ChatGPT Custom GPTs.
 
 from __future__ import annotations
 
+import os
+import secrets
+from collections.abc import Sequence
 from typing import Any, Dict, Optional
 from pathlib import Path
 
 try:
-    from fastapi import FastAPI, HTTPException
+    from fastapi import Depends, FastAPI, HTTPException
     from fastapi.middleware.cors import CORSMiddleware
+    from fastapi.security import HTTPBearer
     from pydantic import BaseModel, Field, create_model
     import uvicorn
 
@@ -27,9 +31,14 @@ from aw_agents.adapters.json_types import annotation_from_json_type
 from aw_agents.base import AgentBase
 
 
+API_KEY_ENV_VAR = "AW_AGENTS_API_KEY"
+
+
 class OpenAPIAdapter:
     """
     Adapter to expose an AgentBase as a FastAPI/OpenAPI service.
+
+    Every tool call must carry the key: `Authorization: Bearer <api_key>`.
 
     Usage:
         agent = YourAgent()
@@ -45,6 +54,8 @@ class OpenAPIAdapter:
         description: str = "AI Agent exposed via OpenAPI",
         version: str = "1.0.0",
         server_url: Optional[str] = None,
+        api_key: Optional[str] = None,
+        cors_origins: Sequence[str] = (),
     ):
         """
         Initialize OpenAPI adapter.
@@ -55,13 +66,20 @@ class OpenAPIAdapter:
             description: API description
             version: API version
             server_url: Optional server URL for OpenAPI schema (e.g., for ngrok)
+            api_key: The key callers must send (default: the AW_AGENTS_API_KEY
+                environment variable, else a new one, which `run` prints)
+            cors_origins: Web pages (origins) allowed to call the API from a browser
         """
         if not FASTAPI_AVAILABLE:
             raise ImportError(
                 "fastapi required. Install with: pip install fastapi uvicorn pydantic"
             )
 
-        self.agent = agent
+        self.agent = agent.for_remote_callers()
+        self.api_key = api_key or os.environ.get(API_KEY_ENV_VAR)
+        self._new_key = not self.api_key
+        if self._new_key:
+            self.api_key = secrets.token_urlsafe(32)
 
         # Get metadata from agent
         metadata = agent.get_metadata()
@@ -73,14 +91,13 @@ class OpenAPIAdapter:
             version=version or metadata.get("version", "1.0.0"),
         )
 
-        # Add CORS middleware
-        self.app.add_middleware(
-            CORSMiddleware,
-            allow_origins=["*"],  # Restrict in production
-            allow_credentials=True,
-            allow_methods=["*"],
-            allow_headers=["*"],
-        )
+        if cors_origins:
+            self.app.add_middleware(
+                CORSMiddleware,
+                allow_origins=list(cors_origins),
+                allow_methods=["*"],
+                allow_headers=["*"],
+            )
 
         self.server_url = server_url
         self._setup_routes()
@@ -106,6 +123,18 @@ class OpenAPIAdapter:
         async def health_check():
             """Health check endpoint."""
             return {"status": "healthy"}
+
+        # Not annotated: FastAPI would look the local names up in the module
+        def require_key(credentials=Depends(HTTPBearer(auto_error=False))):
+            given = credentials.credentials if credentials else ""
+            if not secrets.compare_digest(given.encode(), self.api_key.encode()):
+                raise HTTPException(
+                    status_code=401,
+                    detail="Send the server's key: 'Authorization: Bearer <key>'",
+                    headers={"WWW-Authenticate": "Bearer"},
+                )
+
+        self._tool_dependencies = [Depends(require_key)]
 
         # Create endpoints for each tool
         for tool in self.agent.get_tools():
@@ -135,6 +164,7 @@ class OpenAPIAdapter:
             f"/{name.replace('_', '-')}",
             response_model=response_model,
             description=description,
+            dependencies=self._tool_dependencies,
         )
         async def tool_endpoint(request: request_model):  # type: ignore
             try:
@@ -206,16 +236,20 @@ class OpenAPIAdapter:
         self.app.openapi_schema = openapi_schema
         return openapi_schema
 
-    def run(self, host: str = "0.0.0.0", port: int = 8000, **kwargs):
+    def run(self, host: str = "127.0.0.1", port: int = 8000, **kwargs):
         """
         Run the FastAPI server.
 
         Args:
-            host: Host to bind to
+            host: Host to bind to. The default takes calls from this machine only,
+                a tunnel such as ngrok included; "0.0.0.0" takes them from the network
             port: Port to bind to
             **kwargs: Additional uvicorn arguments
         """
         self.app.openapi = lambda: self._customize_openapi_schema(host, port)
+        if self._new_key:
+            print(f"API key for this run: {self.api_key}")
+            print(f"  To keep one key, set {API_KEY_ENV_VAR} before you start.")
         uvicorn.run(self.app, host=host, port=port, **kwargs)
 
 
@@ -257,6 +291,8 @@ To use with ChatGPT Custom GPT:
 2. Go to https://chat.openai.com/gpts/editor
 3. Create a Custom GPT
 4. Add action using schema from: http://localhost:{default_port}/openapi.json
+5. Set its authentication to "API key", type "Bearer", with the key this server
+   prints at start, or the one you put in {API_KEY_ENV_VAR}
 """
 
 import argparse
@@ -267,7 +303,7 @@ from {import_module} import {agent_class.__name__}
 def main():
     parser = argparse.ArgumentParser(description='Run {agent_class.__name__} API server')
     parser.add_argument('--port', type=int, default={default_port}, help='Port to run on')
-    parser.add_argument('--host', type=str, default='0.0.0.0', help='Host to bind to')
+    parser.add_argument('--host', type=str, default='127.0.0.1', help='Host to bind to')
     args = parser.parse_args()
     
     agent = {agent_class.__name__}()

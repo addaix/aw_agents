@@ -55,7 +55,7 @@ python aw_agents/agents/download/agent.py --api --port 8080
 4. Provides ngrok instructions for remote access
 5. Starts the server and waits for requests
 
-**Use the OpenAPI schema URL** in ChatGPT's Custom GPT action configuration.
+**Use the OpenAPI schema URL** in ChatGPT's Custom GPT action configuration, with API key authentication (Bearer) and the server's key: the one in `AW_AGENTS_API_KEY`, or the new one it prints at each start.
 
 #### Using with ngrok for Remote Access
 
@@ -146,7 +146,7 @@ from aw_agents.adapters import OpenAPIAdapter
 
 agent = DownloadAgent()
 adapter = OpenAPIAdapter(agent, title="My Custom API")
-adapter.run(host="0.0.0.0", port=8000)
+adapter.run(port=8000)  # host="0.0.0.0" to take calls from the network
 ```
 
 Or use the deployment scripts:

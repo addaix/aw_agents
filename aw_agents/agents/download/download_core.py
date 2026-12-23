@@ -11,14 +11,19 @@ This agent can download content from URLs with special handling for:
 from email.message import Message
 from pathlib import Path
 from typing import Optional, Union, List, Dict, Any, TYPE_CHECKING
-from functools import partial
+from collections.abc import Iterable
 from urllib.parse import urlparse, urljoin
+import filecmp
+import itertools
 import mimetypes
+import os
 import re
+import shutil
+import tempfile
 
 import requests
 from bs4 import BeautifulSoup
-from graze import clean_filename, graze
+from graze import clean_filename
 
 # Import routing from aw package
 if TYPE_CHECKING:
@@ -129,7 +134,69 @@ def _shorten_filename(name: str, max_bytes: int = MAX_FILENAME_BYTES) -> str:
     return stem[: max_bytes - len(extension)].decode(errors="ignore") + extension
 
 
-def _path_inside(folder: Path, filename: str) -> Path:
+def _numbered(name: str, number: int) -> str:
+    """
+    The name with a number before its extension, no longer than a file system stores.
+
+    >>> _numbered('data.csv', 2), _numbered('data.tar.gz', 3), _numbered('LICENSE', 2)
+    ('data_2.csv', 'data_3.tar.gz', 'LICENSE_2')
+    """
+    extension = Path(name).suffix
+    if not _EXTENSION_RE.fullmatch(extension):
+        extension = ""
+    stem = name.removesuffix(extension)
+    if stem.endswith(".tar"):
+        stem, extension = stem.removesuffix(".tar"), ".tar" + extension
+    end = f"_{number}{extension}"
+    return stem.encode()[: MAX_FILENAME_BYTES - len(end)].decode(errors="ignore") + end
+
+
+def _claim_path(path: Path, content: Path) -> Path:
+    """
+    `path`, or else its first numbered variant, that is free or already holds `content`.
+
+    A free one is created at once, empty, so that no other download takes it.
+    """
+    for number in itertools.count(1):
+        candidate = path
+        if number > 1:
+            candidate = path.with_name(_numbered(path.name, number))
+        try:
+            candidate.open("x").close()
+            return candidate
+        except (FileExistsError, PermissionError):  # the latter: a folder, on Windows
+            if not candidate.exists() and not candidate.is_symlink():
+                raise
+            if candidate.is_file() and filecmp.cmp(content, candidate, shallow=False):
+                return candidate
+
+
+def _save(chunks: Iterable[bytes], path: Path, *, overwrite: bool = False) -> Path:
+    """
+    Write `chunks` to a file and return its path: `path`, or a numbered variant of it
+    when another file is there, unless `overwrite`.
+
+    The file gets its name once it is complete: a failure leaves nothing behind.
+    """
+    handle, part_name = tempfile.mkstemp(dir=path.parent, prefix=".", suffix=".part")
+    part = Path(part_name)
+    try:
+        with os.fdopen(handle, "wb") as f:
+            for chunk in chunks:
+                f.write(chunk)
+        if overwrite:
+            path.touch()
+        else:
+            path = _claim_path(path, part)
+        if not filecmp.cmp(part, path, shallow=False):
+            shutil.copymode(path, part)
+            os.replace(part, path.resolve())
+    finally:
+        part.unlink(missing_ok=True)
+    return path
+
+
+def _path_inside(folder: Path, filename: Union[str, Path]) -> Path:
     """
     The path of `filename` in `folder`; raises if it is outside, links followed.
 
@@ -141,7 +208,7 @@ def _path_inside(folder: Path, filename: str) -> Path:
     path = folder / filename
     if not path.resolve().is_relative_to(folder.resolve()):
         raise ValueError(
-            f"The file name {filename!r} leads outside the download folder"
+            f"The file name {str(filename)!r} leads outside the download folder"
         )
     return path
 
@@ -299,6 +366,7 @@ class DownloadEngine:
         timeout: int = 30,
         max_redirects: int = 5,
         extension_router: Optional["ExtensionRouter"] = None,
+        confined: bool = False,
     ):
         """
         Initialize the download agent.
@@ -309,11 +377,14 @@ class DownloadEngine:
             timeout: Request timeout in seconds
             max_redirects: Maximum number of redirects to follow
             extension_router: Custom extension router (uses default if None)
+            confined: Keep to the default directory: a relative `download_dir` is
+                a folder in it, and one that leads outside is refused
         """
         self.default_download_dir = Path(default_download_dir or _get_home_downloads())
         self.user_agent = user_agent
         self.timeout = timeout
         self.max_redirects = max_redirects
+        self.confined = confined
 
         # Initialize extension router
         if _ExtensionRouter is not None:
@@ -325,6 +396,35 @@ class DownloadEngine:
         # Session for requests
         self.session = requests.Session()
         self.session.headers.update({"User-Agent": user_agent})
+
+    def resolve_dir(self, download_dir: Optional[Union[str, Path]] = None) -> Path:
+        """
+        The directory a caller's `download_dir` means (default: the default directory).
+
+        >>> engine = DownloadEngine("downloads", confined=True)
+        >>> engine.resolve_dir("papers").as_posix()
+        'downloads/papers'
+        >>> engine.resolve_dir("../papers")
+        Traceback (most recent call last):
+          ...
+        ValueError: The folder '../papers' leads outside the download folder
+        """
+        if not download_dir:
+            return self.default_download_dir
+        if not self.confined:
+            return Path(download_dir)
+        folder = self.default_download_dir / Path(download_dir).expanduser()
+        if not self.allows(folder):
+            raise ValueError(
+                f"The folder {str(download_dir)!r} leads outside the download folder"
+            )
+        return folder
+
+    def allows(self, path: Path) -> bool:
+        """Whether a caller may reach `path`, links followed."""
+        return not self.confined or path.resolve().is_relative_to(
+            self.default_download_dir.resolve()
+        )
 
     def _resolve_download_url(self, url: str) -> tuple[str, Optional[str]]:
         """
@@ -563,7 +663,8 @@ class DownloadEngine:
             download_dir: Directory to download to (default: self.default_download_dir)
             filename: Override automatic filename generation (a name inside
                 the download folder; a subfolder in it must exist)
-            force_redownload: Force re-download even if cached
+            force_redownload: Write over a file that already has the name. By
+                default that file is left, and this one gets a number (`x_2.pdf`)
 
         Returns:
             Dictionary with:
@@ -587,12 +688,8 @@ class DownloadEngine:
             warnings.append(warning)
 
         # Determine download directory
-        target_dir = Path(download_dir or self.default_download_dir)
+        target_dir = self.resolve_dir(download_dir)
         target_dir.mkdir(parents=True, exist_ok=True)
-
-        # Configure graze for this download
-        cache_dir = target_dir
-        my_graze = partial(graze, rootdir=cache_dir)
 
         # Generate filename if not provided
         user_provided_filename = filename is not None
@@ -604,7 +701,6 @@ class DownloadEngine:
             except Exception:
                 filename = self._generate_filename(final_url, context, None)
 
-        # Download using graze
         try:
             # Download
             response = self.session.get(final_url, timeout=self.timeout, stream=True)
@@ -625,14 +721,16 @@ class DownloadEngine:
 
             if not user_provided_filename:
                 filename = _shorten_filename(filename)
-            file_path = _path_inside(target_dir, filename)
-
-            with open(file_path, "wb") as f:
-                if first_chunk:
-                    f.write(first_chunk)
-                for chunk in chunk_iter:
-                    if chunk:
-                        f.write(chunk)
+            named_path = _path_inside(target_dir, filename)
+            file_path = _save(
+                itertools.chain([first_chunk], chunk_iter),
+                named_path,
+                overwrite=force_redownload,
+            )
+            if file_path != named_path:
+                warnings.append(
+                    f"Saved as {file_path.name}: another {named_path.name} was there"
+                )
 
             metadata = {
                 "content_type": response.headers.get("content-type"),
