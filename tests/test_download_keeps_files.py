@@ -276,6 +276,22 @@ def test_a_claimed_name_that_disappears_costs_nothing(tmp_path, monkeypatch):
 
 
 @pytest.mark.skipif(os.name == 'nt', reason='symbolic links need a right there')
+def test_the_file_a_link_leads_to_at_the_end_is_replaced(tmp_path):
+    link, old, new = (tmp_path / name for name in ('data.csv', 'v1', 'v2'))
+    old.write_bytes(b'1')
+    new.write_bytes(b'2')
+    link.symlink_to(old)
+
+    def _body():
+        yield b'fresh'
+        link.unlink()
+        link.symlink_to(new)
+
+    assert download_core._save(_body(), link, overwrite=True) == (link, True)
+    assert (old.read_bytes(), new.read_bytes(), link.is_symlink()) == (b'1', b'fresh', True)
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='symbolic links need a right there')
 def test_a_link_into_a_missing_folder_stays(tmp_path):
     link = tmp_path / 'data.csv'
     link.symlink_to(tmp_path / 'no_folder' / 'data.csv')

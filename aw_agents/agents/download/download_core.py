@@ -204,18 +204,18 @@ def _save(
     handle, part_name = tempfile.mkstemp(dir=path.parent, prefix=".", suffix=".part")
     part = Path(part_name)
     created = False
-    # The file a link leads to is replaced only on request: a name claimed below is that
-    # of a new file, so a link found there later is somebody else's.
-    final = path.resolve() if overwrite else path
+    final = path
     try:
         with os.fdopen(handle, "wb") as f:
             for chunk in chunks:
                 f.write(chunk)
         if overwrite:
-            created = not path.exists()
-            with path.open("ab") as f:  # raises when the file may not be written
+            final = path.resolve()  # once: a link may be pointed elsewhere at any time
+            created = not final.exists()
+            with final.open("ab") as f:  # raises when the file may not be written
                 mode = os.fstat(f.fileno()).st_mode
         else:
+            # a new file: a link found there later is somebody else's, and not followed
             final, mode = _claim_path(path, part)
             created = mode is not None
         if mode is not None:
