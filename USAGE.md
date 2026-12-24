@@ -11,20 +11,11 @@ The Download Agent provides smart content downloading with context-aware naming.
 #### For Claude Desktop (MCP Protocol)
 
 ```bash
-# Run the agent - it automatically configures Claude Desktop!
-python -m aw_agents.agents.download.agent --mcp
-
-# Or run directly
-python aw_agents/agents/download/agent.py --mcp
+# Once: add the agent to Claude Desktop's settings
+python -m aw_agents.agents.download.agent --install
 ```
 
-**What happens:**
-1. **The agent automatically adds itself to your Claude Desktop config**
-2. Starts the MCP server
-3. Tells you to restart Claude Desktop
-4. Waits for Claude to connect
-
-**That's it!** Just restart Claude Desktop and you're ready to go.
+**That's it!** Restart Claude Desktop: it starts the server by itself, with the Python you ran this command with. Starting the server never changes the settings.
 
 **To manage servers later:**
 ```python
@@ -81,7 +72,10 @@ The OpenAPI schema will now include your ngrok URL, making ChatGPT setup seamles
 # Show help
 python -m aw_agents.agents.download.agent --help
 
-# MCP server (default)
+# Add the MCP server to Claude Desktop's settings
+python -m aw_agents.agents.download.agent --install
+
+# MCP server (default): what Claude Desktop runs
 python -m aw_agents.agents.download.agent
 python -m aw_agents.agents.download.agent --mcp
 
