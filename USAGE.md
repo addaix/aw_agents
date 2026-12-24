@@ -143,14 +143,14 @@ adapter = OpenAPIAdapter(agent, title="My Custom API")
 adapter.run(port=8000)  # host="0.0.0.0" to take calls from the network
 ```
 
-Or use the deployment scripts:
+Or use the deployment script:
 
 ```bash
 # Generate MCP server script
-python scripts/deploy_mcp.py DownloadAgent --output my_server.py
+python scripts/deploy.py mcp DownloadAgent --output my_server.py
 
 # Generate API server script
-python scripts/deploy_api.py DownloadAgent --output my_api.py
+python scripts/deploy.py api DownloadAgent --output my_api.py
 ```
 
 ## Creating Your Own Agent
