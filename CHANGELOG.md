@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.14] - 2026-12-24
+
+- One deploy script instead of two; files nobody uses are gone ([#23](https://github.com/addaix/aw_agents/pull/23))
+
 ## [0.1.13] - 2026-12-24
 
 - The MCP server leaves Claude Desktop's settings alone; --install writes them ([#21](https://github.com/addaix/aw_agents/pull/21))
