@@ -315,6 +315,17 @@ def _print_banner():
     print()
 
 
+def _mcp_adapter(say):
+    """The agent as an MCP server; None, once `say` has told why, where that is not possible."""
+    try:
+        from aw_agents.adapters import MCPAdapter
+
+        return MCPAdapter(DownloadAgent(), "download-agent")
+    except ImportError as e:
+        say(f"❌ Error: MCP adapter not available ({e}).")
+        say("   Install with: pip install 'aw_agents[mcp]'")
+
+
 def _run_mcp_server():
     """
     Run the MCP server for Claude Desktop.
@@ -322,13 +333,8 @@ def _run_mcp_server():
     Its standard output carries the protocol, so all it has to say goes to standard error.
     """
     say = functools.partial(print, file=sys.stderr)
-    try:
-        from aw_agents.adapters import MCPAdapter
-
-        adapter = MCPAdapter(DownloadAgent(), "download-agent")
-    except ImportError as e:
-        say(f"❌ Error: MCP adapter not available ({e}).")
-        say("   Install with: pip install 'aw_agents[mcp]'")
+    adapter = _mcp_adapter(say)
+    if adapter is None:
         return 1
 
     say("Download Agent: MCP server, waiting for a client on standard input.")
@@ -344,32 +350,47 @@ def _run_mcp_server():
         return 1
 
 
+def _starts_this_agent(entry) -> bool:
+    """Whether an entry of Claude Desktop's settings runs a file or a module of this package."""
+    args = entry.get("args") if isinstance(entry, dict) else None
+    return isinstance(args, list) and any("aw_agents" in str(arg) for arg in args)
+
+
 def _install_in_claude_desktop():
     """
     Add this server to Claude Desktop's settings, or update how it is started.
 
-    Anything else an existing entry says, such as its `env`, stays and is not shown.
+    Anything else an existing entry says, such as its `env`, stays. What an entry holds is
+    never shown, since a password can be in it. A 'download' server that is not this one is
+    left as it is.
     """
+    if _mcp_adapter(print) is None:  # Claude Desktop could not start it either
+        return 1
     entry = {"command": sys.executable, "args": [str(Path(__file__).absolute())]}
 
     try:
         from aw.util import claude_desktop_config
 
         servers = claude_desktop_config()
-        old = servers["download"] if "download" in servers else {}
-        servers["download"] = {**old, **entry}
+        old = servers["download"] if "download" in servers else None
+        if old is None or _starts_this_agent(old):
+            servers["download"] = {**(old or {}), **entry}
+            installed = True
+        else:
+            installed = False
     except Exception as e:
         print(f"Error: could not update Claude Desktop's settings: {e}")
-        print("To do it by hand, add this to claude_desktop_config.json:")
+        print("The entry they need, in claude_desktop_config.json:")
         print(json.dumps({"mcpServers": {"download": entry}}, indent=2))
         return 1
 
-    print("Added the 'download' server to Claude Desktop's settings:")
+    print(f"Claude Desktop's settings: {servers.filepath}")
+    if not installed:
+        print("Error: they already have another server named 'download'.")
+        print("Nothing was changed. Rename or remove that one, then run this again.")
+        return 1
+    print("The 'download' server in them is now started with:")
     print(json.dumps(entry, indent=2))
-    replaced = {k: old[k] for k in entry if k in old and old[k] != entry[k]}
-    if replaced:
-        print("It replaces:")
-        print(json.dumps(replaced, indent=2))
     print("Now quit Claude Desktop completely and open it again.")
     print("To remove the server: del claude_desktop_config()['download'] (aw.util)")
 

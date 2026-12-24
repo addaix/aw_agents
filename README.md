@@ -105,7 +105,7 @@ print(result["data"]["path"])  # ~/Downloads/Important_ML_Paper.pdf
 python -m aw_agents.agents.download.agent --install
 ```
 
-Then restart Claude Desktop, which starts the server by itself. Starting the server never changes the settings: an entry you edited stays as it is until you run `--install` again, which updates `command` and `args` only.
+Then restart Claude Desktop, which starts the server by itself. Starting the server never changes the settings: an entry you edited stays as it is until you run `--install` again, which updates `command` and `args` only. Another server that has the name `download` is never replaced.
 
 **Managing Claude Desktop Configuration:**
 
