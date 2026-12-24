@@ -9,6 +9,7 @@ This agent can download content from URLs with special handling for:
 """
 
 from email.message import Message
+from email.utils import collapse_rfc2231_value
 from pathlib import Path, PureWindowsPath
 from typing import Optional, Union, List, Dict, Any, TYPE_CHECKING
 from collections.abc import Iterable
@@ -20,6 +21,7 @@ import os
 import re
 import stat
 import tempfile
+import unicodedata
 
 import requests
 from bs4 import BeautifulSoup
@@ -40,6 +42,34 @@ except ImportError:
 # information becomes available from response headers or sniffed bytes.
 PLACEHOLDER_EXTENSIONS = {".bin", ".tmp", ".dat", ".download"}
 
+# What servers call a file they know nothing about: GitHub serves every raw text file as
+# text/plain. The name of the file says more.
+VAGUE_CONTENT_TYPES = {
+    "",
+    "text/plain",
+    "application/octet-stream",
+    "binary/octet-stream",
+}
+
+# An address that ends in one of these may make the file rather than be the file: when the
+# server says what the file is, that counts.
+SERVER_PAGE_EXTENSIONS = {
+    ".action",
+    ".ashx",
+    ".asp",
+    ".aspx",
+    ".cfm",
+    ".cgi",
+    ".do",
+    ".jsp",
+    ".php",
+    ".xhtml",
+}
+
+
+# What many kinds of file are inside: a .docx is a zip, a .tgz is a gzip.
+CONTAINER_EXTENSIONS = {".gz", ".zip"}
+
 
 # A longer header names no file: real ones are far shorter, and parsing slows with length.
 MAX_CONTENT_DISPOSITION_CHARS = 4096
@@ -48,6 +78,11 @@ MAX_FILENAME_BYTES = 255  # what most file systems store
 
 # One or two plain, short suffixes, such as '.pdf' or '.tar.gz'.
 _EXTENSION_RE = re.compile(r"(?:\.[A-Za-z0-9_+-]{1,16}){1,2}")
+
+# One that tells the type of a file, not a part of a name such as 'v1.2-beta'.
+_TYPE_EXTENSION_RE = re.compile(
+    r"\.([a-z][a-z0-9]{0,11}|x_[bt]|7z|2bit|3dm|3ds|3g[p2]|3mf)"
+)
 
 
 def _normalize_extension(extension: Optional[str]) -> Optional[str]:
@@ -70,9 +105,57 @@ def _normalize_extension(extension: Optional[str]) -> Optional[str]:
     return extension if _EXTENSION_RE.fullmatch(extension) else None
 
 
+def _file_extension(name: str) -> Optional[str]:
+    """
+    The extension that a file name or the path of an address gives, or None.
+
+    >>> _file_extension('/raw/Data.CSV'), _file_extension('notes.ipynb')
+    ('.csv', '.ipynb')
+    >>> [_file_extension(x) for x in ('/v1.2', '/v2.0-beta', '/get', '/x.bin')]
+    [None, None, None, None]
+    """
+    extension = _normalize_extension(Path(name).suffix.lower())
+    return extension if _TYPE_EXTENSION_RE.fullmatch(extension or "") else None
+
+
+def _name_stem(name: str) -> str:
+    """
+    A file name without its extension.
+
+    >>> _name_stem('data.csv'), _name_stem('get.bin'), _name_stem('LICENSE-2.0')
+    ('data', 'get', 'LICENSE-2.0')
+    """
+    path = Path(name)
+    is_extension = (
+        _file_extension(name) or path.suffix.lower() in PLACEHOLDER_EXTENSIONS
+    )
+    return path.stem if is_extension else name
+
+
+def _says_less_than(extension: str, name: str) -> bool:
+    """
+    Whether an extension found for a whole name adds nothing to how that name ends.
+
+    >>> _says_less_than('.txt', 'git.1'), _says_less_than('.zip', 'x.zip.001')
+    (True, True)
+    >>> _says_less_than('.pdf', '2103.00020'), _says_less_than('.txt', 'LICENSE')
+    (False, False)
+    """
+    end = Path(name).suffix
+    if not _normalize_extension(end) or _file_extension(name):
+        return False
+    is_part = re.fullmatch(r"\.\d{3}", end)  # of an archive cut in pieces
+    return extension == ".txt" or bool(is_part and extension in CONTAINER_EXTENSIONS)
+
+
 def _get_home_downloads() -> Path:
     """Get the system-independent Downloads folder."""
     return Path.home() / "Downloads"
+
+
+# Zero-width non-joiner and joiner: Persian, Sinhala and Bengali, among others, spell
+# with them.
+_JOINERS = "\u200c\u200d"
 
 
 def _sanitize_filename(name: str, max_length: int = 200) -> str:
@@ -86,8 +169,14 @@ def _sanitize_filename(name: str, max_length: int = 200) -> str:
     name = re.sub(r'[<>:"/\\|?*]', "_", name)
     # Replace multiple spaces/underscores with single underscore
     name = re.sub(r"[\s_]+", "_", name)
+    # Drop control and other invisible characters, but not the joiners that words need
+    name = "".join(
+        c
+        for c in name
+        if c in _JOINERS or unicodedata.category(c) not in ("Cc", "Cf", "Cs")
+    )
     # Remove leading/trailing underscores, and leading dots
-    name = name.lstrip("._").rstrip("_")
+    name = name.lstrip("._" + _JOINERS).rstrip("_" + _JOINERS)
     # Limit length
     if len(name) > max_length:
         name = name[:max_length]
@@ -101,7 +190,11 @@ def _clean_last_part(name: str) -> str:
     >>> _clean_last_part('../a/My Report.pdf'), _clean_last_part('..')
     ('My_Report.pdf', '')
     """
-    return _sanitize_filename(clean_filename(name), max_length=MAX_FILENAME_BYTES)
+    name = name.encode(
+        errors="ignore"
+    ).decode()  # half a surrogate pair is no character
+    last_part = _shorten_filename(re.split(r"[/\\]", name)[-1])  # with its extension
+    return _sanitize_filename(clean_filename(last_part), max_length=MAX_FILENAME_BYTES)
 
 
 def _filename_from_content_disposition(content_disposition: str) -> str:
@@ -114,12 +207,46 @@ def _filename_from_content_disposition(content_disposition: str) -> str:
     'résumé.pdf'
     >>> _filename_from_content_disposition('inline')
     ''
+
+    `filename*`, which can spell any name, comes before `filename` (RFC 6266).
     """
     if len(content_disposition) > MAX_CONTENT_DISPOSITION_CHARS:
         return ""
     header = Message()
     header["Content-Disposition"] = content_disposition
-    return _clean_last_part(header.get_filename() or "")
+    try:
+        params = header.get_params([], header="content-disposition")
+        names = [value for key, value in params if key.lower() == "filename"]
+        names.sort(key=lambda value: not isinstance(value, tuple))  # `filename*`
+        names = [collapse_rfc2231_value(name).strip() for name in names]
+    except (TypeError, ValueError):  # what `email` raises on a broken `filename*`
+        return ""
+    return next(filter(None, map(_clean_last_part, names)), "")
+
+
+def _content_disposition(response: requests.Response) -> str:
+    """The Content-Disposition header of a response, the first when it has several."""
+    all_headers = getattr(response.raw, "headers", None)
+    if hasattr(all_headers, "getlist"):  # `response.headers` joins them with a comma
+        for value in all_headers.getlist("content-disposition"):
+            return value
+    return response.headers.get("content-disposition", "")
+
+
+def _split_extension(name: str) -> tuple[str, str]:
+    """
+    A file name as its stem and its extension, '' when it has none.
+
+    >>> _split_extension('data.csv'), _split_extension('a.tar.gz'), _split_extension('LICENSE')
+    (('data', '.csv'), ('a', '.tar.gz'), ('LICENSE', ''))
+    """
+    extension = Path(name).suffix
+    if not _EXTENSION_RE.fullmatch(extension):
+        return name, ""
+    stem = name.removesuffix(extension)
+    if stem.endswith(".tar"):
+        stem, extension = stem.removesuffix(".tar"), ".tar" + extension
+    return stem, extension
 
 
 def _shorten_filename(name: str, max_bytes: int = MAX_FILENAME_BYTES) -> str:
@@ -129,9 +256,9 @@ def _shorten_filename(name: str, max_bytes: int = MAX_FILENAME_BYTES) -> str:
     >>> _shorten_filename('abcdef.pdf', 8), _shorten_filename('éé.pdf', 7)
     ('abcd.pdf', 'é.pdf')
     """
-    extension = _normalize_extension(Path(name).suffix) or ""
-    stem = name.removesuffix(extension).encode()
-    return stem[: max_bytes - len(extension)].decode(errors="ignore") + extension
+    stem, extension = _split_extension(name)
+    room = max_bytes - len(extension)
+    return stem.encode()[:room].decode(errors="ignore") + extension
 
 
 def _numbered(name: str, number: int) -> str:
@@ -141,12 +268,7 @@ def _numbered(name: str, number: int) -> str:
     >>> _numbered('data.csv', 2), _numbered('data.tar.gz', 3), _numbered('LICENSE', 2)
     ('data_2.csv', 'data_3.tar.gz', 'LICENSE_2')
     """
-    extension = Path(name).suffix
-    if not _EXTENSION_RE.fullmatch(extension):
-        extension = ""
-    stem = name.removesuffix(extension)
-    if stem.endswith(".tar"):
-        stem, extension = stem.removesuffix(".tar"), ".tar" + extension
+    stem, extension = _split_extension(name)
     end = f"_{number}{extension}"
     return stem.encode()[: MAX_FILENAME_BYTES - len(end)].decode(errors="ignore") + end
 
@@ -445,11 +567,9 @@ class DownloadEngine:
         self.confined = confined
 
         # Initialize extension router
-        if _ExtensionRouter is not None:
-            self.extension_router = extension_router or _ExtensionRouter()
-        else:
-            # Fallback to old behavior if aw.routing not available
-            self.extension_router = None
+        # (None when aw.routing is not available)
+        self._default_router = _ExtensionRouter() if _ExtensionRouter else None
+        self.extension_router = extension_router or self._default_router
 
         # Session for requests
         self.session = requests.Session()
@@ -534,6 +654,68 @@ class DownloadEngine:
 
         return url, None
 
+    def _has_default_router(self) -> bool:
+        """Whether no router was given: one that was is a rule of the caller's own."""
+        return self.extension_router is self._default_router
+
+    def _detect_extension(
+        self,
+        url: str,
+        content_type: str = "",
+        *,
+        content: bytes = b"",
+        server_filename: str = "",
+        explicit_extension: Optional[str] = None,
+    ) -> Optional[str]:
+        """
+        The extension for what a URL gives, or None when nothing tells.
+
+        A router of the caller's own has the last word, unless it answers with a
+        placeholder such as `.bin`. The default one is weighed against the names: a vague
+        type (`VAGUE_CONTENT_TYPES`) gives way to the name of the file, and an address
+        that names no file gives way to the type.
+
+        >>> engine = DownloadEngine()
+        >>> engine._detect_extension('https://e.org/data.csv', 'text/plain')
+        '.csv'
+        >>> engine._detect_extension('https://e.org/export.php', 'text/csv')
+        '.csv'
+        """
+        bare_type = content_type.split(";")[0].strip().lower()
+        is_vague = bare_type in VAGUE_CONTENT_TYPES
+
+        def route(url):
+            if not self.extension_router:
+                return _normalize_extension(explicit_extension)
+            found = self.extension_router(
+                url=url,
+                content=content,
+                content_type=content_type,
+                explicit_extension=explicit_extension,
+            )
+            return _normalize_extension(found)
+
+        is_default = self._has_default_router()
+        if explicit_extension or not is_default:
+            routed = route(url)
+            if routed:
+                return routed
+
+        from_url = _file_extension(urlparse(url).path)
+        if from_url in SERVER_PAGE_EXTENSIONS and not is_vague:
+            from_url = None
+        from_name = _file_extension(server_filename) or from_url
+        from_type = _normalize_extension(_infer_extension_from_content_type(bare_type))
+        routed = route(url if from_url else "") if is_default else None
+        if from_name and from_type in CONTAINER_EXTENSIONS:
+            from_type = None
+        is_news = routed not in (from_url, from_type)  # e.g. told by the content
+        if is_news and routed in CONTAINER_EXTENSIONS and (from_name or from_type):
+            routed = None
+        if is_vague:
+            return (routed if is_news else None) or from_name or from_type
+        return routed or from_type or from_name
+
     def _generate_filename(
         self,
         url: str,
@@ -551,112 +733,60 @@ class DownloadEngine:
         4. Fallback to URL-based name
 
         The server's name is reduced to its last part and cleaned.
-        Extension detection uses ExtensionRouter (if available) for smart routing.
+        For the extension, see `_detect_extension`.
         """
-        extension = None
-        server_filename = ""
-        if response:
-            server_filename = _filename_from_content_disposition(
-                response.headers.get("content-disposition", "")
-            )
+        return "".join(
+            self._generate_name_parts(url, context, response, explicit_extension)
+        )
 
-        # Use context if provided
-        filename = _sanitize_filename(context) if context else ""
-
-        # The server's name is complete (it has its extension)
-        if server_filename and not filename:
-            return server_filename
-
-        # Fall back to URL path
-        if not filename:
-            path = urlparse(url).path
-            filename = Path(_clean_last_part(path.rstrip("/"))).stem or "download"
-
-        # Determine extension using router
-        if self.extension_router:
-            # Gather context for routing
-            content = b""
-            content_type = ""
-
-            if response:
-                content_type = response.headers.get("content-type", "")
-                # Try to read first chunk for magic byte detection
-                # (only if we have response content available)
-                try:
-                    if hasattr(response, "content"):
-                        content = response.content[:100]  # First 100 bytes
-                except Exception:
-                    pass
-
-            # Use router to detect extension
-            extension = _normalize_extension(
-                self.extension_router(
-                    url=url,
-                    content=content,
-                    content_type=content_type,
-                    explicit_extension=explicit_extension,
-                )
-            )
-
-        if not extension and response:
-            content_type = response.headers.get("content-type", "")
-            extension = _normalize_extension(
-                _infer_extension_from_content_type(content_type)
-            )
-
-        if not extension:
-            url_ext = Path(urlparse(url).path).suffix
-            extension = (
-                _normalize_extension(url_ext)
-                or _normalize_extension(Path(server_filename).suffix)
-                or ".bin"
-            )
-
-        # Combine filename and extension
-        if not filename.endswith(extension):
-            filename = filename + extension
-
-        return filename
-
-    def _detect_extension_from_response(
+    def _generate_name_parts(
         self,
         url: str,
-        response: Optional[requests.Response],
-        *,
-        content_sample: bytes = b"",
+        context: Optional[str] = None,
+        response: Optional[requests.Response] = None,
         explicit_extension: Optional[str] = None,
-    ) -> Optional[str]:
-        """Infer an extension from response metadata/content."""
-
-        if not response:
-            return None
-
-        content_type = response.headers.get("content-type", "")
-        extension = None
-
-        if self.extension_router:
-            try:
-                extension = _normalize_extension(
-                    self.extension_router(
-                        url=url,
-                        content=content_sample or b"",
-                        content_type=content_type,
-                        explicit_extension=explicit_extension,
-                    )
-                )
-            except Exception:
-                extension = None
-
-        if not extension and content_type:
-            extension = _normalize_extension(
-                _infer_extension_from_content_type(content_type)
+    ) -> tuple[str, str]:
+        """
+        The file name of `_generate_filename`, as its stem and its extension: another
+        extension, when the content tells it, takes the place of the second.
+        """
+        content_type = server_filename = ""
+        if response:
+            content_type = response.headers.get("content-type", "")
+            server_filename = _filename_from_content_disposition(
+                _content_disposition(response)
             )
 
-        if not extension:
-            url_ext = Path(urlparse(url).path).suffix
-            extension = _normalize_extension(url_ext)
+        def split(name):
+            stem = _name_stem(name)
+            return stem, name[len(stem) :]
 
-        return extension
+        name = _sanitize_filename(context) if context else ""
+
+        # The server's name is complete (it has its extension)
+        if server_filename and not name:
+            return split(server_filename)
+
+        path = urlparse(url).path
+        in_address = _clean_last_part(path.rstrip("/"))
+        extension = (
+            self._detect_extension(
+                url,
+                content_type,
+                server_filename=server_filename,
+                explicit_extension=explicit_extension,
+            )
+            or _normalize_extension(Path(path).suffix)
+            or _normalize_extension(Path(server_filename).suffix)
+            or ".bin"
+        )
+        if not name:
+            is_guess = self._has_default_router() and not explicit_extension
+            if is_guess and _says_less_than(extension, in_address):
+                return split(in_address)
+            name = _name_stem(in_address) or "download"
+
+        return split(name) if name.endswith(extension) else (name, extension)
 
     def _ensure_extension_matches_content(
         self,
@@ -666,24 +796,30 @@ class DownloadEngine:
         response: Optional[requests.Response],
         content_sample: bytes,
         user_supplied: bool,
+        stem: Optional[str] = None,
     ) -> tuple[str, Optional[str]]:
         """
         Make sure the filename extension aligns with detected content type.
 
+        `stem` is the part of a generated name that stays (default: all but its extension).
+
         Returns the (maybe updated) filename and an optional warning message.
         """
 
-        detected_extension = self._detect_extension_from_response(
+        if response is None:
+            return filename, None
+
+        detected_extension = self._detect_extension(
             url,
-            response,
-            content_sample=content_sample,
+            response.headers.get("content-type", ""),
+            content=content_sample,
+            server_filename=_filename_from_content_disposition(
+                _content_disposition(response)
+            ),
         )
 
         if not detected_extension:
             return filename, None
-
-        if not detected_extension.startswith("."):
-            detected_extension = f".{detected_extension}"
 
         current_ext = Path(filename).suffix
         if current_ext.lower() == detected_extension.lower():
@@ -699,8 +835,16 @@ class DownloadEngine:
             return filename, None
 
         path = Path(filename)
-        new_filename = str(path.with_name(f"{path.stem}{detected_extension}"))
-        content_type = response.headers.get("content-type") if response else None
+        whole_stem = _name_stem(path.name)
+        if (
+            self._has_default_router()
+            and stem == whole_stem
+            and _says_less_than(detected_extension, path.name)
+        ):
+            return filename, None
+
+        new_filename = str(path.with_name((stem or whole_stem) + detected_extension))
+        content_type = response.headers.get("content-type")
         warning = (
             "Adjusted filename extension to match detected content type"
             f" ({content_type or 'unknown'}): {filename} -> {new_filename}"
@@ -724,7 +868,7 @@ class DownloadEngine:
             context: Context about the content (used for filename generation)
             download_dir: Directory to download to (default: self.default_download_dir)
             filename: Override automatic filename generation (a name inside
-                the download folder; a subfolder in it must exist)
+                the download folder; a subfolder in it is made when missing)
             force_redownload: Replace a file that already has the name. A new file takes
                 its place once it is complete; nothing is written into the old one. By
                 default the old file is left, and this one gets a number (`x_2.pdf`)
@@ -755,14 +899,16 @@ class DownloadEngine:
             warnings.append(warning)
 
         # Generate filename if not provided
-        user_provided_filename = filename is not None
+        user_provided_filename = bool(filename)
+        stem = None
         if not filename:
             # Need to make a request to get headers for filename generation
             try:
                 head_response = self.session.head(final_url, timeout=self.timeout)
-                filename = self._generate_filename(final_url, context, head_response)
+                parts = self._generate_name_parts(final_url, context, head_response)
             except Exception:
-                filename = self._generate_filename(final_url, context, None)
+                parts = self._generate_name_parts(final_url, context, None)
+            stem, filename = parts[0], "".join(parts)
 
         try:
             # Before an extension is added: "..", with one, would be a file name
@@ -782,6 +928,7 @@ class DownloadEngine:
                 response=response,
                 content_sample=first_chunk,
                 user_supplied=user_provided_filename,
+                stem=stem,
             )
             if extension_warning:
                 warnings.append(extension_warning)
@@ -794,6 +941,7 @@ class DownloadEngine:
             ):  # a link may have come since the first check
                 raise _leads_outside(filename)
             target_dir.mkdir(parents=True, exist_ok=True)
+            named_path.parent.resolve().mkdir(parents=True, exist_ok=True)
             file_path, written = _save(
                 itertools.chain([first_chunk], chunk_iter),
                 named_path,
