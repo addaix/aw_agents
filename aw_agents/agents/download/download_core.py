@@ -66,6 +66,10 @@ SERVER_PAGE_EXTENSIONS = {
 }
 
 
+# What many kinds of file are inside: a .docx is a zip, a .tgz is a gzip.
+CONTAINER_EXTENSIONS = {".gz", ".zip"}
+
+
 # A longer header names no file: real ones are far shorter, and parsing slows with length.
 MAX_CONTENT_DISPOSITION_CHARS = 4096
 MAX_FILENAME_BYTES = 255  # what most file systems store
@@ -73,6 +77,9 @@ MAX_FILENAME_BYTES = 255  # what most file systems store
 
 # One or two plain, short suffixes, such as '.pdf' or '.tar.gz'.
 _EXTENSION_RE = re.compile(r"(?:\.[A-Za-z0-9_+-]{1,16}){1,2}")
+
+# One that tells the type of a file, not a part of a name such as 'v1.2-beta'.
+_TYPE_EXTENSION_RE = re.compile(r"\.([a-z][a-z0-9]{0,11}|7z|3g[p2]|3ds|3mf)")
 
 
 def _normalize_extension(extension: Optional[str]) -> Optional[str]:
@@ -101,11 +108,25 @@ def _file_extension(name: str) -> Optional[str]:
 
     >>> _file_extension('/raw/Data.CSV'), _file_extension('notes.ipynb')
     ('.csv', '.ipynb')
-    >>> [_file_extension(x) for x in ('/v1.2', '/get', '/x.bin')]
-    [None, None, None]
+    >>> [_file_extension(x) for x in ('/v1.2', '/v2.0-beta', '/get', '/x.bin')]
+    [None, None, None, None]
     """
     extension = _normalize_extension(Path(name).suffix.lower())
-    return extension if extension and re.search("[a-z]", extension) else None
+    return extension if _TYPE_EXTENSION_RE.fullmatch(extension or "") else None
+
+
+def _name_stem(name: str) -> str:
+    """
+    A file name without its extension.
+
+    >>> _name_stem('data.csv'), _name_stem('get.bin'), _name_stem('LICENSE-2.0')
+    ('data', 'get', 'LICENSE-2.0')
+    """
+    path = Path(name)
+    is_extension = (
+        _file_extension(name) or path.suffix.lower() in PLACEHOLDER_EXTENSIONS
+    )
+    return path.stem if is_extension else name
 
 
 def _get_home_downloads() -> Path:
@@ -150,6 +171,9 @@ def _clean_last_part(name: str) -> str:
     >>> _clean_last_part('../a/My Report.pdf'), _clean_last_part('..')
     ('My_Report.pdf', '')
     """
+    name = name.encode(
+        errors="ignore"
+    ).decode()  # half a surrogate pair is no character
     last_part = _shorten_filename(re.split(r"[/\\]", name)[-1])  # with its extension
     return _sanitize_filename(clean_filename(last_part), max_length=MAX_FILENAME_BYTES)
 
@@ -171,11 +195,14 @@ def _filename_from_content_disposition(content_disposition: str) -> str:
         return ""
     header = Message()
     header["Content-Disposition"] = content_disposition
-    params = header.get_params([], header="content-disposition")
-    names = [value for key, value in params if key.lower() == "filename"]
-    names.sort(key=lambda value: not isinstance(value, tuple))  # a tuple: `filename*`
-    cleaned = (_clean_last_part(collapse_rfc2231_value(name).strip()) for name in names)
-    return next(filter(None, cleaned), "")
+    try:
+        params = header.get_params([], header="content-disposition")
+        names = [value for key, value in params if key.lower() == "filename"]
+        names.sort(key=lambda value: not isinstance(value, tuple))  # `filename*`
+        names = [collapse_rfc2231_value(name).strip() for name in names]
+    except (TypeError, ValueError):  # what `email` raises on a broken `filename*`
+        return ""
+    return next(filter(None, map(_clean_last_part, names)), "")
 
 
 def _content_disposition(response: requests.Response) -> str:
@@ -521,11 +548,9 @@ class DownloadEngine:
         self.confined = confined
 
         # Initialize extension router
-        if _ExtensionRouter is not None:
-            self.extension_router = extension_router or _ExtensionRouter()
-        else:
-            # Fallback to old behavior if aw.routing not available
-            self.extension_router = None
+        # (None when aw.routing is not available)
+        self._default_router = _ExtensionRouter() if _ExtensionRouter else None
+        self.extension_router = extension_router or self._default_router
 
         # Session for requests
         self.session = requests.Session()
@@ -622,9 +647,9 @@ class DownloadEngine:
         """
         The extension for what a URL gives, or None when nothing tells.
 
-        The router comes first. Where it only repeats the content type or the end of the
-        address, the two are weighed: a vague type (`VAGUE_CONTENT_TYPES`) gives way to
-        the name of the file, and an address that names no file gives way to the type.
+        A router of the caller's own has the last word. The default one is weighed
+        against the names: a vague type (`VAGUE_CONTENT_TYPES`) gives way to the name of
+        the file, and an address that names no file gives way to the type.
 
         >>> engine = DownloadEngine()
         >>> engine._detect_extension('https://e.org/data.csv', 'text/plain')
@@ -633,30 +658,38 @@ class DownloadEngine:
         '.csv'
         """
         content_type = content_type.split(";")[0].strip().lower()
-        path = urlparse(url).path
+        is_vague = content_type in VAGUE_CONTENT_TYPES
+
+        def route(url):
+            if not self.extension_router:
+                return _normalize_extension(explicit_extension)
+            found = self.extension_router(
+                url=url,
+                content=content,
+                content_type=content_type,
+                explicit_extension=explicit_extension,
+            )
+            return _normalize_extension(found)
+
+        is_default = self.extension_router is self._default_router
+        if explicit_extension or not is_default:
+            routed = route(url)
+            if routed:
+                return routed
+
+        from_url = _file_extension(urlparse(url).path)
+        if from_url in SERVER_PAGE_EXTENSIONS and not is_vague:
+            from_url = None
+        from_name = _file_extension(server_filename) or from_url
         from_type = _normalize_extension(
             _infer_extension_from_content_type(content_type)
         )
-        from_name = _file_extension(server_filename) or _file_extension(path)
-        routed = None
-        if self.extension_router:
-            routed = _normalize_extension(
-                self.extension_router(
-                    url=url,
-                    content=content,
-                    content_type=content_type,
-                    explicit_extension=explicit_extension,
-                )
-            )
-
-        if routed and (
-            explicit_extension or routed not in (from_type, Path(path).suffix.lower())
-        ):
-            return routed
-        if content_type in VAGUE_CONTENT_TYPES:
-            return from_name or from_type or routed
-        if not from_name or from_name in SERVER_PAGE_EXTENSIONS:
-            return from_type or routed
+        routed = route(url if from_url else "") if is_default else None
+        is_news = routed not in (from_url, from_type)  # e.g. told by the content
+        if is_news and routed in CONTAINER_EXTENSIONS and (from_name or from_type):
+            routed = None
+        if is_vague:
+            return (routed if is_news else None) or from_name or from_type
         return routed or from_type or from_name
 
     def _generate_filename(
@@ -695,7 +728,7 @@ class DownloadEngine:
         # Fall back to URL path
         if not filename:
             path = urlparse(url).path
-            filename = Path(_clean_last_part(path.rstrip("/"))).stem or "download"
+            filename = _name_stem(_clean_last_part(path.rstrip("/"))) or "download"
 
         extension = (
             self._detect_extension(
@@ -759,7 +792,7 @@ class DownloadEngine:
             return filename, None
 
         path = Path(filename)
-        new_filename = str(path.with_name(f"{path.stem}{detected_extension}"))
+        new_filename = str(path.with_name(_name_stem(path.name) + detected_extension))
         content_type = response.headers.get("content-type")
         warning = (
             "Adjusted filename extension to match detected content type"

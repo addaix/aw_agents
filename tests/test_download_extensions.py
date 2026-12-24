@@ -115,30 +115,121 @@ def test_the_type_gives_the_extension_when_the_address_names_no_file(
     assert path.name == 'Mine' + extension
 
 
-def test_the_content_still_gives_the_extension():
+XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+
+
+@pytest.mark.parametrize(
+    'target, content_type, server_name, extension',
+    [
+        ('/export.php', 'text/csv', 'report.csv', '.csv'),
+        ('/Export.aspx', XLSX, 'report.xlsx', '.xlsx'),
+        ('/export.php', 'application/x-unknown', 'report.dta', '.dta'),
+        ('/export.php', BYTES, 'report.dta', '.dta'),
+    ],
+)
+def test_a_server_page_that_names_the_file_gives_its_extension(
+    download, with_and_without_router, target, content_type, server_name, extension
+):
+    named = _named(f'attachment; filename="{server_name}"')
+    path = download(target, _type(content_type), named, context='Mine')
+    assert path.name == 'Mine' + extension
+
+
+@pytest.mark.parametrize(
+    'target, server_name, name',
+    [
+        ('/tags/v2.0-beta', '', 'Notes.txt'),
+        ('/Mr.Smith_bio', '', 'Notes.txt'),
+        ('/x.csv', 'Dr.Smith notes', 'Notes.csv'),
+        ('/x.7z', '', 'Notes.7z'),
+        ('/x.safetensors', '', 'Notes.safetensors'),
+    ],
+)
+def test_a_dot_within_a_name_starts_no_extension(
+    download, with_and_without_router, target, server_name, name
+):
+    headers = [_type(TEXT)]
+    if server_name:
+        headers.append(_named(f'attachment; filename="{server_name}"'))
+    assert download(target, *headers, context='Notes').name == name
+
+
+@pytest.mark.parametrize('name', ['LICENSE-2.0', 'v1.2'])
+def test_a_name_with_a_version_is_kept_whole(download, with_and_without_router, name):
+    assert download(f'/{name}', _type(TEXT)).name == name + '.txt'
+    named = _named(f'attachment; filename="{name}"')
+    assert download('/get', _type(TEXT), named).name == name + '.txt'
+
+
+@pytest.mark.parametrize(
+    'name, content_type, start',
+    [
+        ('r.docx', BYTES, b'PK\x03\x04'),
+        ('r.xlsx', XLSX, b'PK\x03\x04'),
+        ('p.whl', BYTES, b'PK\x03\x04'),
+        ('a.tgz', BYTES, b'\x1f\x8b'),
+    ],
+)
+def test_a_file_that_is_a_zip_inside_keeps_its_extension(
+    download, with_and_without_router, name, content_type, start
+):
+    named = _named(f'attachment; filename="{name}"')
+    assert download('/get', _type(content_type), named, body=start).name == name
+
+
+def test_the_type_is_named_as_the_router_names_it(download):
+    assert download('/feed.php', _type('application/xml')).name == 'feed.xml'
+
+
+def test_the_content_still_gives_the_extension(download):
+    path = download('/get', _type(BYTES), body=b'%PDF-1.5')
+    assert path.name == 'get.pdf'
     engine = DownloadEngine()
     found = engine._detect_extension('https://e.org/get', BYTES, content=b'%PDF-1.5')
     assert found == '.pdf'
+    found = engine._detect_extension('https://e.org/get', BYTES, content=b'PK\x03\x04')
+    assert found == '.zip'
 
 
-def test_a_router_of_ones_own_has_the_last_word(download, tmp_path):
+@pytest.mark.parametrize(
+    'target, content_type, extension',
+    [
+        ('/data.csv', TEXT, '.log'),
+        ('/data.csv', TEXT, '.txt'),  # what the type says
+        ('/x.php', 'text/html', '.php'),  # what the address says
+    ],
+)
+def test_a_router_of_ones_own_has_the_last_word(
+    download, tmp_path, target, content_type, extension
+):
     router = download_core._ExtensionRouter()
     engine = DownloadEngine(
         default_download_dir=tmp_path,
-        extension_router=router.with_prepended_strategy(
-            lambda ctx: '.log' if 'special' in ctx.url else None
-        ),
+        extension_router=router.with_prepended_strategy(lambda ctx: extension),
     )
-    path = download('/special/data.csv', _type(TEXT), engine=engine)
-    assert path.name == 'data.log'
+    path = download(target, _type(content_type), engine=engine)
+    assert path.name == Path(target).stem + extension
+
+
+def test_a_router_with_a_map_of_ones_own_is_followed(download, tmp_path):
+    router = download_core._ExtensionRouter(content_type_map={'text/csv': '.tsv'})
+    engine = DownloadEngine(default_download_dir=tmp_path, extension_router=router)
+    assert download('/get', _type('text/csv'), engine=engine).name == 'get.tsv'
+
+
+def test_an_extension_asked_for_comes_first(with_and_without_router):
+    found = DownloadEngine()._detect_extension(
+        'https://e.org/data.csv', 'text/plain', explicit_extension='log'
+    )
+    assert found == '.log'
 
 
 # --- the name ---------------------------------------------------------------
 
 
 def test_an_empty_filename_is_no_filename(download):
-    path = download(f'/{"x" * 300}.pdf', _type('application/pdf'), filename='')
-    assert path.name.endswith('x.pdf') and len(path.name) == 255
+    path = download('/a.pdf', _type('application/pdf'), filename='', context='é' * 200)
+    assert path.name == 'é' * 125 + '.pdf'
 
 
 @pytest.mark.parametrize('extension', ['.tar.gz', '.bin', '.pdf'])
@@ -201,8 +292,25 @@ def test_the_extended_name_of_the_server_comes_first(download, disposition, name
 def test_the_first_of_two_names_of_the_server_counts(download, second):
     path = download(
         '/get',
-        _type('application/pdf'),
+        _type(BYTES),
         _named('attachment; filename=a.pdf'),
         _named(second),
     )
     assert path.name == 'a.pdf'
+
+
+@pytest.mark.parametrize(
+    'disposition',
+    [
+        'attachment; filename*;filename*1',
+        "attachment; filename*=idna''a.pdf",
+        "attachment; filename*=undefined''a.pdf",
+        "attachment; filename*=utf-7''+2AA-.pdf",
+        "attachment; filename*=unicode_escape''%5Cud800.pdf",
+    ],
+)
+def test_a_broken_name_of_the_server_stops_nothing(download, disposition):
+    headers = _type('application/pdf'), _named(disposition)
+    assert download('/get', *headers, filename='mine.pdf').name == 'mine.pdf'
+    path = download('/get', *headers, body=b'other')
+    assert path.suffix == '.pdf' and path.stat().st_size == 5
