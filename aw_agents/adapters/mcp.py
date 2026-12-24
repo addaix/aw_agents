@@ -9,6 +9,7 @@ function whose signature is derived from the tool's JSON schema, and
 """
 
 import inspect
+import json
 from typing import Annotated, Any, Callable, Dict, Literal, Optional
 from pathlib import Path
 
@@ -196,7 +197,11 @@ def create_mcp_server_script(agent_class, server_name: str, output_path: Path):
     else:
         import_module = agent_module
 
-    script_content = f'''"""
+    name, path = (
+        json.dumps(str(text), ensure_ascii=False)
+        for text in (server_name, output_path.absolute())
+    )
+    script_content = f'''r"""
 MCP Server for {agent_class.__name__}
 
 Auto-generated MCP server script.
@@ -204,9 +209,9 @@ Auto-generated MCP server script.
 To use with Claude Desktop, add to your config:
 {{
   "mcpServers": {{
-    "{server_name}": {{
+    {name}: {{
       "command": "python",
-      "args": ["{output_path.absolute()}"]
+      "args": [{path}]
     }}
   }}
 }}
@@ -218,7 +223,7 @@ from {import_module} import {agent_class.__name__}
 
 def main():
     agent = {agent_class.__name__}()
-    adapter = MCPAdapter(agent, "{server_name}")
+    adapter = MCPAdapter(agent, {name})
     adapter.run_sync()
 
 
@@ -226,7 +231,7 @@ if __name__ == "__main__":
     main()
 '''
 
-    output_path.write_text(script_content)
+    output_path.write_text(script_content, encoding="utf-8")
     output_path.chmod(0o755)
 
     return output_path

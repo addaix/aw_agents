@@ -51,7 +51,7 @@ That's it! This adds the agent to your Claude Desktop config. Restart Claude Des
 
 1. **Generate MCP server script:**
    ```bash
-   python scripts/deploy_mcp.py DownloadAgent --output ~/mcp_download.py
+   python scripts/deploy.py mcp DownloadAgent --output ~/mcp_download.py
    ```
 
 2. **Add to Claude Desktop config:**
@@ -61,9 +61,9 @@ That's it! This adds the agent to your Claude Desktop config. Restart Claude Des
    import sys
    from aw.util import claude_desktop_config
 
-   script = Path("~/mcp_download.py").expanduser()  # the file deploy_mcp.py wrote
+   script = Path("~/mcp_download.py").expanduser()  # the file deploy.py wrote
    if not script.is_file():
-       raise FileNotFoundError(f"Run scripts/deploy_mcp.py first: {script} does not exist")
+       raise FileNotFoundError(f"Run scripts/deploy.py first: {script} does not exist")
    mcp = claude_desktop_config()
    mcp["download"] = {"command": sys.executable, "args": [str(script)]}
    ```
@@ -87,7 +87,7 @@ That's it! This adds the agent to your Claude Desktop config. Restart Claude Des
 
 1. **Generate API server script:**
    ```bash
-   python scripts/deploy_api.py DownloadAgent --output ~/api_download.py
+   python scripts/deploy.py api DownloadAgent --output ~/api_download.py
    ```
 
 2. **Start the server:**
@@ -129,7 +129,7 @@ python -m doctest aw_agents/agents/download/download_core.py
 
 - **Full README**: `README.md`
 - **API Documentation**: Run API server and visit `/docs`
-- **Examples**: See `examples.py` (if created)
+- **Examples**: See `examples.py`
 - **Demo Notebook**: `aw_agents/agents/download/demo_download_agent.ipynb`
 
 ## Troubleshooting

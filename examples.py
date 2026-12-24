@@ -59,7 +59,7 @@ def example_mcp_deployment():
 
 2. Or use the deployment script:
    
-   python scripts/deploy_mcp.py DownloadAgent --output mcp_download.py
+   python scripts/deploy.py mcp DownloadAgent --output mcp_download.py
 
 3. Add to Claude Desktop config:
    
@@ -97,7 +97,7 @@ def example_api_deployment():
 
 2. Or use the deployment script:
    
-   python scripts/deploy_api.py DownloadAgent --output api_download.py
+   python scripts/deploy.py api DownloadAgent --output api_download.py
    python api_download.py
 
 3. In ChatGPT Custom GPT editor:
