@@ -23,6 +23,9 @@ def download(tmp_path):
 
     class Handler(BaseHTTPRequestHandler):
         def do_HEAD(self):
+            if self.command == 'HEAD' and not self.server.takes_head:
+                self.send_error(405)
+                return
             self.send_response(200)
             for name, value in self.server.headers:
                 self.send_header(name, value)
@@ -38,8 +41,10 @@ def download(tmp_path):
     server = HTTPServer(('127.0.0.1', 0), Handler)
     threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True).start()
 
-    def download(target, *headers, body=b'a,b\n1,2\n', engine=None, **kwargs):
-        server.headers, server.body = headers, body
+    def download(
+        target, *headers, body=b'a,b\n1,2\n', engine=None, takes_head=True, **kwargs
+    ):
+        server.headers, server.body, server.takes_head = headers, body, takes_head
         engine = engine or DownloadEngine(default_download_dir=tmp_path / 'downloads')
         url = f'http://127.0.0.1:{server.server_port}{target}'
         return Path(engine.download(url, **kwargs)['path'])
@@ -154,11 +159,48 @@ def test_a_dot_within_a_name_starts_no_extension(
     assert download(target, *headers, context='Notes').name == name
 
 
-@pytest.mark.parametrize('name', ['LICENSE-2.0', 'v1.2'])
-def test_a_name_with_a_version_is_kept_whole(download, with_and_without_router, name):
-    assert download(f'/{name}', _type(TEXT)).name == name + '.txt'
-    named = _named(f'attachment; filename="{name}"')
-    assert download('/get', _type(TEXT), named).name == name + '.txt'
+@pytest.mark.parametrize('takes_head', [True, False])
+@pytest.mark.parametrize(
+    'name', ['LICENSE-2.0', 'v1.2', 'git.1', 'part.x_t', 'm.3dm', 'hg38.2bit']
+)
+def test_plain_text_adds_nothing_to_how_a_name_ends(
+    download, with_and_without_router, name, takes_head
+):
+    assert download(f'/{name}', _type(TEXT), takes_head=takes_head).name == name
+    if takes_head:  # which is where the server's name is read
+        named = _named(f'attachment; filename="{name}"')
+        assert download('/get', _type(TEXT), named).name == name
+
+
+@pytest.mark.parametrize('name', ['x.zip.001', 'x.tar.gz.001'])
+def test_a_piece_of_an_archive_keeps_its_name(download, with_and_without_router, name):
+    for start in (b'PK\x03\x04', b'\x1f\x8b'):
+        path = download(f'/{name}', _type(BYTES), body=start, force_redownload=True)
+        assert path.name == name
+
+
+@pytest.mark.parametrize('takes_head', [True, False])
+@pytest.mark.parametrize(
+    'target, content_type, extension',
+    [
+        ('/pdf/2103.00020', 'application/pdf', '.pdf'),
+        ('/data/v2.0-beta', 'text/csv', '.csv'),
+        ('/man/git.1', TEXT, '.txt'),
+    ],
+)
+def test_no_piece_of_the_address_gets_into_a_context(
+    download, with_and_without_router, target, content_type, extension, takes_head
+):
+    headers = _type(content_type)
+    path = download(target, headers, context='ML Paper', takes_head=takes_head)
+    assert path.name == 'ML_Paper' + extension
+    whole = download(target, headers, body=b'x', takes_head=takes_head).name
+    assert whole.startswith(Path(target).name)
+
+
+def test_a_paper_without_a_type_is_told_by_its_content(download):
+    kwargs = {'body': b'%PDF-1.5', 'context': 'ML Paper'}
+    assert download('/pdf/2103.00020', _type(BYTES), **kwargs).name == 'ML_Paper.pdf'
 
 
 @pytest.mark.parametrize(
@@ -168,6 +210,8 @@ def test_a_name_with_a_version_is_kept_whole(download, with_and_without_router, 
         ('r.xlsx', XLSX, b'PK\x03\x04'),
         ('p.whl', BYTES, b'PK\x03\x04'),
         ('a.tgz', BYTES, b'\x1f\x8b'),
+        ('r.docx', 'application/zip', b'PK\x03\x04'),
+        ('a.tgz', 'application/gzip', b'\x1f\x8b'),
     ],
 )
 def test_a_file_that_is_a_zip_inside_keeps_its_extension(
@@ -209,6 +253,15 @@ def test_a_router_of_ones_own_has_the_last_word(
     )
     path = download(target, _type(content_type), engine=engine)
     assert path.name == Path(target).stem + extension
+
+
+def test_a_router_of_ones_own_gets_the_type_as_it_was_sent(download, tmp_path):
+    router = download_core._ExtensionRouter().with_prepended_strategy(
+        lambda ctx: '.psv' if 'profile=Pipe' in ctx.content_type else None
+    )
+    engine = DownloadEngine(default_download_dir=tmp_path, extension_router=router)
+    path = download('/data.csv', _type('text/csv; profile=Pipe'), engine=engine)
+    assert path.name == 'data.psv'
 
 
 def test_a_router_with_a_map_of_ones_own_is_followed(download, tmp_path):
