@@ -165,8 +165,8 @@
 <section id="easiest-way-run-agent-as-server">
 <h3>Easiest Way: Run Agent as Server<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#easiest-way-run-agent-as-server" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#easiest-way-run-agent-as-server'">¶</a></h3>
 <p>Each agent can be run directly as a server with built-in instructions:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="c1"># For Claude Desktop (MCP server)</span>
-</span><span id="line-2">python<span class="w"> </span>-m<span class="w"> </span>aw_agents.agents.download.agent<span class="w"> </span>--mcp
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="c1"># For Claude Desktop (MCP server): add it to the settings, once</span>
+</span><span id="line-2">python<span class="w"> </span>-m<span class="w"> </span>aw_agents.agents.download.agent<span class="w"> </span>--install
 </span><span id="line-3">
 </span><span id="line-4"><span class="c1"># For ChatGPT (FastAPI server)</span>
 </span><span id="line-5">python<span class="w"> </span>-m<span class="w"> </span>aw_agents.agents.download.agent<span class="w"> </span>--api
@@ -208,23 +208,14 @@
 </section>
 <section id="deploy-to-claude-desktop-mcp">
 <h3>Deploy to Claude Desktop (MCP)<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#deploy-to-claude-desktop-mcp" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#deploy-to-claude-desktop-mcp'">¶</a></h3>
-<p><strong>Quick Start - Run the agent directly:</strong></p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="c1"># The agent will automatically configure Claude Desktop for you!</span>
-</span><span id="line-2">python<span class="w"> </span>-m<span class="w"> </span>aw_agents.agents.download.agent<span class="w"> </span>--mcp
-</span><span id="line-3">
-</span><span id="line-4"><span class="c1"># Or run directly:</span>
-</span><span id="line-5">python<span class="w"> </span>aw_agents/agents/download/agent.py<span class="w"> </span>--mcp
+<p><strong>Quick Start:</strong></p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="c1"># Once: add the agent to Claude Desktop's settings, with the Python you run this with</span>
+</span><span id="line-2">python<span class="w"> </span>-m<span class="w"> </span>aw_agents.agents.download.agent<span class="w"> </span>--install
 </span></code></pre></div>
 </div>
-<p>The agent will:</p>
-<ul class="simple">
-<li><p><strong>Automatically add itself to your Claude Desktop config</strong></p></li>
-<li><p>Start the MCP server</p></li>
-<li><p>Give you step-by-step instructions</p></li>
-<li><p>You just need to restart Claude Desktop!</p></li>
-</ul>
+<p>Then restart Claude Desktop, which starts the server by itself. Starting the server never changes the settings: an entry you edited stays as it is until you run <code class="docutils literal notranslate"><span class="pre">--install</span></code> again, which updates <code class="docutils literal notranslate"><span class="pre">command</span></code> and <code class="docutils literal notranslate"><span class="pre">args</span></code> only. A <code class="docutils literal notranslate"><span class="pre">download</span></code> entry that starts something else is never replaced.</p>
 <p><strong>Managing Claude Desktop Configuration:</strong></p>
-<p>The agent uses <code class="docutils literal notranslate"><span class="pre">claude_desktop_config()</span></code> from the <code class="docutils literal notranslate"><span class="pre">aw</span></code> package to automatically manage your Claude Desktop configuration:</p>
+<p><code class="docutils literal notranslate"><span class="pre">claude_desktop_config()</span></code>, from the <code class="docutils literal notranslate"><span class="pre">aw</span></code> package, reads and writes your Claude Desktop configuration:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="kn">from</span><span class="w"> </span><span class="nn">aw.util</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_desktop_config</span>
 </span><span id="line-2">
 </span><span id="line-3"><span class="c1"># View all configured MCP servers</span>
@@ -605,11 +596,10 @@
 <section id="claude-desktop-integration">
 <h3>Claude Desktop Integration<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#claude-desktop-integration" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#claude-desktop-integration'">¶</a></h3>
 <p><strong>Easiest Way - Automatic Configuration:</strong></p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="c1"># Run the agent - it will automatically configure Claude Desktop!</span>
-</span><span id="line-2">python<span class="w"> </span>-m<span class="w"> </span>aw_agents.agents.download.agent<span class="w"> </span>--mcp
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">python<span class="w"> </span>-m<span class="w"> </span>aw_agents.agents.download.agent<span class="w"> </span>--install
 </span></code></pre></div>
 </div>
-<p>The agent automatically adds itself to your Claude Desktop config. Just restart Claude Desktop and you’re done!</p>
+<p>This adds the agent to your Claude Desktop config. Restart Claude Desktop and you’re done!</p>
 <p><strong>Alternative - Manual Configuration:</strong></p>
 <ol class="arabic">
 <li><p>Create MCP server script:</p>
@@ -868,7 +858,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-23 13:18 UTC from <a href="https://github.com/addaix/aw_agents/commit/5933e9bea56d65dd6954a641300210a3df56380d">5933e9b</a> (main) · aw_agents 0.1.11 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 17:39 UTC from <a href="https://github.com/addaix/aw_agents/commit/125bd4cca71b2366790fdbfbdb2198a5126ba158">125bd4c</a> (main) · aw_agents 0.1.12 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -932,7 +922,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=1e825a29"></script>
+<script src="_static/documentation_options.js?v=297ad043"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>

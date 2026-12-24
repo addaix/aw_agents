@@ -969,101 +969,103 @@
 </span><span id="line-789">            <span class="k">if</span> <span class="ow">not</span> <span class="n">user_provided_filename</span><span class="p">:</span>
 </span><span id="line-790">                <span class="n">filename</span> <span class="o">=</span> <span class="n">_shorten_filename</span><span class="p">(</span><span class="n">filename</span><span class="p">)</span>
 </span><span id="line-791">            <span class="n">named_path</span> <span class="o">=</span> <span class="n">_path_inside</span><span class="p">(</span><span class="n">target_dir</span><span class="p">,</span> <span class="n">filename</span><span class="p">)</span>
-</span><span id="line-792">            <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">allows</span><span class="p">(</span><span class="n">named_path</span><span class="p">):</span>  <span class="c1"># a link may have come since the first check</span>
-</span><span id="line-793">                <span class="k">raise</span> <span class="n">_leads_outside</span><span class="p">(</span><span class="n">filename</span><span class="p">)</span>
-</span><span id="line-794">            <span class="n">target_dir</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span id="line-795">            <span class="n">file_path</span><span class="p">,</span> <span class="n">written</span> <span class="o">=</span> <span class="n">_save</span><span class="p">(</span>
-</span><span id="line-796">                <span class="n">itertools</span><span class="o">.</span><span class="n">chain</span><span class="p">([</span><span class="n">first_chunk</span><span class="p">],</span> <span class="n">chunk_iter</span><span class="p">),</span>
-</span><span id="line-797">                <span class="n">named_path</span><span class="p">,</span>
-</span><span id="line-798">                <span class="n">overwrite</span><span class="o">=</span><span class="n">force_redownload</span><span class="p">,</span>
-</span><span id="line-799">            <span class="p">)</span>
-</span><span id="line-800">            <span class="k">if</span> <span class="n">file_path</span> <span class="o">!=</span> <span class="n">named_path</span><span class="p">:</span>
-</span><span id="line-801">                <span class="n">done</span> <span class="o">=</span> <span class="s2">"Saved as"</span> <span class="k">if</span> <span class="n">written</span> <span class="k">else</span> <span class="s2">"Already there as"</span>
-</span><span id="line-802">                <span class="n">warnings</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span id="line-803">                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">done</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">file_path</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">: another </span><span class="si">{</span><span class="n">named_path</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> was there"</span>
-</span><span id="line-804">                <span class="p">)</span>
-</span><span id="line-805">
-</span><span id="line-806">            <span class="n">metadata</span> <span class="o">=</span> <span class="p">{</span>
-</span><span id="line-807">                <span class="s2">"content_type"</span><span class="p">:</span> <span class="n">response</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"content-type"</span><span class="p">),</span>
-</span><span id="line-808">                <span class="s2">"content_length"</span><span class="p">:</span> <span class="n">response</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"content-length"</span><span class="p">),</span>
-</span><span id="line-809">                <span class="s2">"final_url"</span><span class="p">:</span> <span class="n">final_url</span><span class="p">,</span>
-</span><span id="line-810">            <span class="p">}</span>
-</span><span id="line-811">
-</span><span id="line-812">            <span class="k">return</span> <span class="p">{</span>
-</span><span id="line-813">                <span class="s2">"path"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">file_path</span><span class="p">),</span>
-</span><span id="line-814">                <span class="s2">"url"</span><span class="p">:</span> <span class="n">final_url</span><span class="p">,</span>
-</span><span id="line-815">                <span class="s2">"warnings"</span><span class="p">:</span> <span class="n">warnings</span><span class="p">,</span>
-</span><span id="line-816">                <span class="s2">"metadata"</span><span class="p">:</span> <span class="n">metadata</span><span class="p">,</span>
-</span><span id="line-817">            <span class="p">}</span>
-</span><span id="line-818">
-</span><span id="line-819">        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-</span><span id="line-820">            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Failed to download </span><span class="si">{</span><span class="n">final_url</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span></div>
+</span><span id="line-792">            <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">allows</span><span class="p">(</span>
+</span><span id="line-793">                <span class="n">named_path</span>
+</span><span id="line-794">            <span class="p">):</span>  <span class="c1"># a link may have come since the first check</span>
+</span><span id="line-795">                <span class="k">raise</span> <span class="n">_leads_outside</span><span class="p">(</span><span class="n">filename</span><span class="p">)</span>
+</span><span id="line-796">            <span class="n">target_dir</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span id="line-797">            <span class="n">file_path</span><span class="p">,</span> <span class="n">written</span> <span class="o">=</span> <span class="n">_save</span><span class="p">(</span>
+</span><span id="line-798">                <span class="n">itertools</span><span class="o">.</span><span class="n">chain</span><span class="p">([</span><span class="n">first_chunk</span><span class="p">],</span> <span class="n">chunk_iter</span><span class="p">),</span>
+</span><span id="line-799">                <span class="n">named_path</span><span class="p">,</span>
+</span><span id="line-800">                <span class="n">overwrite</span><span class="o">=</span><span class="n">force_redownload</span><span class="p">,</span>
+</span><span id="line-801">            <span class="p">)</span>
+</span><span id="line-802">            <span class="k">if</span> <span class="n">file_path</span> <span class="o">!=</span> <span class="n">named_path</span><span class="p">:</span>
+</span><span id="line-803">                <span class="n">done</span> <span class="o">=</span> <span class="s2">"Saved as"</span> <span class="k">if</span> <span class="n">written</span> <span class="k">else</span> <span class="s2">"Already there as"</span>
+</span><span id="line-804">                <span class="n">warnings</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span id="line-805">                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">done</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">file_path</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">: another </span><span class="si">{</span><span class="n">named_path</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> was there"</span>
+</span><span id="line-806">                <span class="p">)</span>
+</span><span id="line-807">
+</span><span id="line-808">            <span class="n">metadata</span> <span class="o">=</span> <span class="p">{</span>
+</span><span id="line-809">                <span class="s2">"content_type"</span><span class="p">:</span> <span class="n">response</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"content-type"</span><span class="p">),</span>
+</span><span id="line-810">                <span class="s2">"content_length"</span><span class="p">:</span> <span class="n">response</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"content-length"</span><span class="p">),</span>
+</span><span id="line-811">                <span class="s2">"final_url"</span><span class="p">:</span> <span class="n">final_url</span><span class="p">,</span>
+</span><span id="line-812">            <span class="p">}</span>
+</span><span id="line-813">
+</span><span id="line-814">            <span class="k">return</span> <span class="p">{</span>
+</span><span id="line-815">                <span class="s2">"path"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">file_path</span><span class="p">),</span>
+</span><span id="line-816">                <span class="s2">"url"</span><span class="p">:</span> <span class="n">final_url</span><span class="p">,</span>
+</span><span id="line-817">                <span class="s2">"warnings"</span><span class="p">:</span> <span class="n">warnings</span><span class="p">,</span>
+</span><span id="line-818">                <span class="s2">"metadata"</span><span class="p">:</span> <span class="n">metadata</span><span class="p">,</span>
+</span><span id="line-819">            <span class="p">}</span>
+</span><span id="line-820">
+</span><span id="line-821">        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+</span><span id="line-822">            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Failed to download </span><span class="si">{</span><span class="n">final_url</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span></div>
 
-</span><span id="line-821">
+</span><span id="line-823">
 <div class="viewcode-block" id="DownloadEngine.download_multiple">
 <a class="viewcode-back" href="../../../../_autosummary/aw_agents.agents.download.download_core.html#aw_agents.agents.download.DownloadEngine.download_multiple">[docs]</a>
-</span><span id="line-822">    <span class="k">def</span><span class="w"> </span><span class="nf">download_multiple</span><span class="p">(</span>
-</span><span id="line-823">        <span class="bp">self</span><span class="p">,</span>
-</span><span id="line-824">        <span class="n">urls</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
-</span><span id="line-825">        <span class="o">*</span><span class="p">,</span>
-</span><span id="line-826">        <span class="n">contexts</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-827">        <span class="n">download_dir</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-828">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
-</span><span id="line-829"><span class="w">        </span><span class="sd">"""</span>
-</span><span id="line-830"><span class="sd">        Download multiple URLs.</span>
-</span><span id="line-831">
-</span><span id="line-832"><span class="sd">        Args:</span>
-</span><span id="line-833"><span class="sd">            urls: List of URLs to download</span>
-</span><span id="line-834"><span class="sd">            contexts: Optional list of contexts (same length as urls)</span>
-</span><span id="line-835"><span class="sd">            download_dir: Directory to download to</span>
-</span><span id="line-836">
-</span><span id="line-837"><span class="sd">        Returns:</span>
-</span><span id="line-838"><span class="sd">            List of result dictionaries (one per URL)</span>
-</span><span id="line-839"><span class="sd">        """</span>
-</span><span id="line-840">        <span class="k">if</span> <span class="n">contexts</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-841">            <span class="n">contexts</span> <span class="o">=</span> <span class="p">[</span><span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">urls</span><span class="p">)</span>
-</span><span id="line-842">
-</span><span id="line-843">        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">contexts</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">urls</span><span class="p">):</span>
-</span><span id="line-844">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"contexts must be same length as urls"</span><span class="p">)</span>
-</span><span id="line-845">
-</span><span id="line-846">        <span class="n">results</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span id="line-847">        <span class="k">for</span> <span class="n">url</span><span class="p">,</span> <span class="n">context</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">urls</span><span class="p">,</span> <span class="n">contexts</span><span class="p">):</span>
-</span><span id="line-848">            <span class="k">try</span><span class="p">:</span>
-</span><span id="line-849">                <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">download</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">context</span><span class="o">=</span><span class="n">context</span><span class="p">,</span> <span class="n">download_dir</span><span class="o">=</span><span class="n">download_dir</span><span class="p">)</span>
-</span><span id="line-850">                <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
-</span><span id="line-851">            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-</span><span id="line-852">                <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span id="line-853">                    <span class="p">{</span>
-</span><span id="line-854">                        <span class="s2">"path"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-855">                        <span class="s2">"url"</span><span class="p">:</span> <span class="n">url</span><span class="p">,</span>
-</span><span id="line-856">                        <span class="s2">"warnings"</span><span class="p">:</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"Failed: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">],</span>
-</span><span id="line-857">                        <span class="s2">"metadata"</span><span class="p">:</span> <span class="p">{},</span>
-</span><span id="line-858">                    <span class="p">}</span>
-</span><span id="line-859">                <span class="p">)</span>
-</span><span id="line-860">
-</span><span id="line-861">        <span class="k">return</span> <span class="n">results</span></div>
+</span><span id="line-824">    <span class="k">def</span><span class="w"> </span><span class="nf">download_multiple</span><span class="p">(</span>
+</span><span id="line-825">        <span class="bp">self</span><span class="p">,</span>
+</span><span id="line-826">        <span class="n">urls</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+</span><span id="line-827">        <span class="o">*</span><span class="p">,</span>
+</span><span id="line-828">        <span class="n">contexts</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-829">        <span class="n">download_dir</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-830">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+</span><span id="line-831"><span class="w">        </span><span class="sd">"""</span>
+</span><span id="line-832"><span class="sd">        Download multiple URLs.</span>
+</span><span id="line-833">
+</span><span id="line-834"><span class="sd">        Args:</span>
+</span><span id="line-835"><span class="sd">            urls: List of URLs to download</span>
+</span><span id="line-836"><span class="sd">            contexts: Optional list of contexts (same length as urls)</span>
+</span><span id="line-837"><span class="sd">            download_dir: Directory to download to</span>
+</span><span id="line-838">
+</span><span id="line-839"><span class="sd">        Returns:</span>
+</span><span id="line-840"><span class="sd">            List of result dictionaries (one per URL)</span>
+</span><span id="line-841"><span class="sd">        """</span>
+</span><span id="line-842">        <span class="k">if</span> <span class="n">contexts</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-843">            <span class="n">contexts</span> <span class="o">=</span> <span class="p">[</span><span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">urls</span><span class="p">)</span>
+</span><span id="line-844">
+</span><span id="line-845">        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">contexts</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">urls</span><span class="p">):</span>
+</span><span id="line-846">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"contexts must be same length as urls"</span><span class="p">)</span>
+</span><span id="line-847">
+</span><span id="line-848">        <span class="n">results</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="line-849">        <span class="k">for</span> <span class="n">url</span><span class="p">,</span> <span class="n">context</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">urls</span><span class="p">,</span> <span class="n">contexts</span><span class="p">):</span>
+</span><span id="line-850">            <span class="k">try</span><span class="p">:</span>
+</span><span id="line-851">                <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">download</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">context</span><span class="o">=</span><span class="n">context</span><span class="p">,</span> <span class="n">download_dir</span><span class="o">=</span><span class="n">download_dir</span><span class="p">)</span>
+</span><span id="line-852">                <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
+</span><span id="line-853">            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+</span><span id="line-854">                <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span id="line-855">                    <span class="p">{</span>
+</span><span id="line-856">                        <span class="s2">"path"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-857">                        <span class="s2">"url"</span><span class="p">:</span> <span class="n">url</span><span class="p">,</span>
+</span><span id="line-858">                        <span class="s2">"warnings"</span><span class="p">:</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"Failed: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">],</span>
+</span><span id="line-859">                        <span class="s2">"metadata"</span><span class="p">:</span> <span class="p">{},</span>
+</span><span id="line-860">                    <span class="p">}</span>
+</span><span id="line-861">                <span class="p">)</span>
+</span><span id="line-862">
+</span><span id="line-863">        <span class="k">return</span> <span class="n">results</span></div>
 </div>
 
-</span><span id="line-862">
-</span><span id="line-863">
-</span><span id="line-864"><span class="c1"># Convenience function</span>
+</span><span id="line-864">
+</span><span id="line-865">
+</span><span id="line-866"><span class="c1"># Convenience function</span>
 <div class="viewcode-block" id="download_content">
 <a class="viewcode-back" href="../../../../_autosummary/aw_agents.agents.download.download_core.html#aw_agents.agents.download.download_content">[docs]</a>
-</span><span id="line-865"><span class="k">def</span><span class="w"> </span><span class="nf">download_content</span><span class="p">(</span>
-</span><span id="line-866">    <span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span id="line-867">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-868">    <span class="n">context</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-869">    <span class="n">download_dir</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-870"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-871"><span class="w">    </span><span class="sd">"""</span>
-</span><span id="line-872"><span class="sd">    Convenience function to download a single URL and return the path.</span>
-</span><span id="line-873">
-</span><span id="line-874"><span class="sd">    Example:</span>
-</span><span id="line-875"><span class="sd">        &gt;&gt;&gt; # path = download_content("https://example.com/file.pdf", context="Important doc")</span>
-</span><span id="line-876"><span class="sd">    """</span>
-</span><span id="line-877">    <span class="n">engine</span> <span class="o">=</span> <span class="n">DownloadEngine</span><span class="p">(</span><span class="n">default_download_dir</span><span class="o">=</span><span class="n">download_dir</span><span class="p">)</span>
-</span><span id="line-878">    <span class="n">result</span> <span class="o">=</span> <span class="n">engine</span><span class="o">.</span><span class="n">download</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">context</span><span class="o">=</span><span class="n">context</span><span class="p">)</span>
-</span><span id="line-879">    <span class="k">return</span> <span class="n">result</span><span class="p">[</span><span class="s2">"path"</span><span class="p">]</span></div>
+</span><span id="line-867"><span class="k">def</span><span class="w"> </span><span class="nf">download_content</span><span class="p">(</span>
+</span><span id="line-868">    <span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span id="line-869">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-870">    <span class="n">context</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-871">    <span class="n">download_dir</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-872"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-873"><span class="w">    </span><span class="sd">"""</span>
+</span><span id="line-874"><span class="sd">    Convenience function to download a single URL and return the path.</span>
+</span><span id="line-875">
+</span><span id="line-876"><span class="sd">    Example:</span>
+</span><span id="line-877"><span class="sd">        &gt;&gt;&gt; # path = download_content("https://example.com/file.pdf", context="Important doc")</span>
+</span><span id="line-878"><span class="sd">    """</span>
+</span><span id="line-879">    <span class="n">engine</span> <span class="o">=</span> <span class="n">DownloadEngine</span><span class="p">(</span><span class="n">default_download_dir</span><span class="o">=</span><span class="n">download_dir</span><span class="p">)</span>
+</span><span id="line-880">    <span class="n">result</span> <span class="o">=</span> <span class="n">engine</span><span class="o">.</span><span class="n">download</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">context</span><span class="o">=</span><span class="n">context</span><span class="p">)</span>
+</span><span id="line-881">    <span class="k">return</span> <span class="n">result</span><span class="p">[</span><span class="s2">"path"</span><span class="p">]</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -1078,7 +1080,7 @@
 </footer>
     </div>
     
-    <script src="../../../../_static/documentation_options.js?v=1e825a29"></script>
+    <script src="../../../../_static/documentation_options.js?v=297ad043"></script>
     <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../../_static/clipboard.min.js?v=a7894cd8"></script>
