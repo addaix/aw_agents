@@ -469,7 +469,7 @@
 </span><span id="line-294">    <span class="k">else</span><span class="p">:</span>
 </span><span id="line-295">        <span class="n">import_module</span> <span class="o">=</span> <span class="n">agent_module</span>
 </span><span id="line-296">
-</span><span id="line-297">    <span class="n">script_content</span> <span class="o">=</span> <span class="sa">f</span><span class="s1">'''"""</span>
+</span><span id="line-297">    <span class="n">script_content</span> <span class="o">=</span> <span class="sa">f</span><span class="s1">'''r"""</span>
 </span><span id="line-298"><span class="s1">FastAPI Server for </span><span class="si">{</span><span class="n">agent_class</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span>
 </span><span id="line-299">
 </span><span id="line-300"><span class="s1">Auto-generated API server script.</span>
@@ -511,7 +511,7 @@
 </span><span id="line-336"><span class="s1">    main()</span>
 </span><span id="line-337"><span class="s1">'''</span>
 </span><span id="line-338">
-</span><span id="line-339">    <span class="n">output_path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">script_content</span><span class="p">)</span>
+</span><span id="line-339">    <span class="n">output_path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">script_content</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
 </span><span id="line-340">    <span class="n">output_path</span><span class="o">.</span><span class="n">chmod</span><span class="p">(</span><span class="mo">0o755</span><span class="p">)</span>
 </span><span id="line-341">
 </span><span id="line-342">    <span class="k">return</span> <span class="n">output_path</span></div>
@@ -529,7 +529,7 @@
 </footer>
     </div>
     
-    <script src="../../../_static/documentation_options.js?v=297ad043"></script>
+    <script src="../../../_static/documentation_options.js?v=8d02545a"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>

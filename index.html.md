@@ -150,7 +150,7 @@ if __name__ == "__main__":
 Save this as `mcp_download.py` or use the deployment script:
 
 ```bash
-python scripts/deploy_mcp.py DownloadAgent --output ~/mcp_download.py
+python scripts/deploy.py mcp DownloadAgent --output ~/mcp_download.py
 ```
 
 **Step 2: Configure Claude Desktop**
@@ -162,9 +162,9 @@ from pathlib import Path
 import sys
 from aw.util import claude_desktop_config
 
-script = Path("~/mcp_download.py").expanduser()  # the file deploy_mcp.py wrote
+script = Path("~/mcp_download.py").expanduser()  # the file deploy.py wrote
 if not script.is_file():
-    raise FileNotFoundError(f"Run scripts/deploy_mcp.py first: {script} does not exist")
+    raise FileNotFoundError(f"Run scripts/deploy.py first: {script} does not exist")
 mcp = claude_desktop_config()
 mcp["download"] = {"command": sys.executable, "args": [str(script)]}
 ```
@@ -234,7 +234,7 @@ if __name__ == "__main__":
 Save this as `api_download.py` or use the deployment script:
 
 ```bash
-python scripts/deploy_api.py DownloadAgent --output api_download.py
+python scripts/deploy.py api DownloadAgent --output api_download.py
 python api_download.py  # Start the server
 ```
 
@@ -502,8 +502,6 @@ custom_router = router.with_prepended_strategy(detect_special)
 engine = DownloadEngine(extension_router=custom_router)
 ```
 
-See [EXTENSION_ROUTING_SUMMARY.md]() for details.
-
 ## Integration Guides
 
 ### Claude Desktop Integration
@@ -520,7 +518,7 @@ This adds the agent to your Claude Desktop config. Restart Claude Desktop and yo
 
 1. Create MCP server script:
    ```bash
-   python scripts/deploy_mcp.py DownloadAgent --output ~/mcp_download.py
+   python scripts/deploy.py mcp DownloadAgent --output ~/mcp_download.py
    ```
 2. Add to Claude Desktop config using `claude_desktop_config()`:
    ```python
@@ -528,9 +526,9 @@ This adds the agent to your Claude Desktop config. Restart Claude Desktop and yo
    import sys
    from aw.util import claude_desktop_config
 
-   script = Path("~/mcp_download.py").expanduser()  # the file deploy_mcp.py wrote
+   script = Path("~/mcp_download.py").expanduser()  # the file deploy.py wrote
    if not script.is_file():
-       raise FileNotFoundError(f"Run scripts/deploy_mcp.py first: {script} does not exist")
+       raise FileNotFoundError(f"Run scripts/deploy.py first: {script} does not exist")
    mcp = claude_desktop_config()
    mcp["download"] = {"command": sys.executable, "args": [str(script)]}
    ```
@@ -576,7 +574,7 @@ Show me what PDFs I've downloaded
 
 1. Create API server script:
    ```bash
-   python scripts/deploy_api.py DownloadAgent --output ~/api_download.py
+   python scripts/deploy.py api DownloadAgent --output ~/api_download.py
    python ~/api_download.py
    ```
 2. Create Custom GPT at https://chat.openai.com/gpts/editor
