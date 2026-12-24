@@ -56,8 +56,8 @@ python -c "from aw_agents.agents.download import DownloadAgent; agent = Download
 Each agent can be run directly as a server with built-in instructions:
 
 ```bash
-# For Claude Desktop (MCP server)
-python -m aw_agents.agents.download.agent --mcp
+# For Claude Desktop (MCP server): add it to the settings, once
+python -m aw_agents.agents.download.agent --install
 
 # For ChatGPT (FastAPI server)
 python -m aw_agents.agents.download.agent --api
@@ -98,25 +98,18 @@ print(result["data"]["path"])  # ~/Downloads/Important_ML_Paper.pdf
 
 ### Deploy to Claude Desktop (MCP)
 
-**Quick Start - Run the agent directly:**
+**Quick Start:**
 
 ```bash
-# The agent will automatically configure Claude Desktop for you!
-python -m aw_agents.agents.download.agent --mcp
-
-# Or run directly:
-python aw_agents/agents/download/agent.py --mcp
+# Once: add the agent to Claude Desktop's settings, with the Python you run this with
+python -m aw_agents.agents.download.agent --install
 ```
 
-The agent will:
-- **Automatically add itself to your Claude Desktop config**
-- Start the MCP server
-- Give you step-by-step instructions
-- You just need to restart Claude Desktop!
+Then restart Claude Desktop, which starts the server by itself. Starting the server never changes the settings: an entry you edited stays as it is until you run `--install` again, which updates `command` and `args` only.
 
 **Managing Claude Desktop Configuration:**
 
-The agent uses `claude_desktop_config()` from the `aw` package to automatically manage your Claude Desktop configuration:
+`claude_desktop_config()`, from the `aw` package, reads and writes your Claude Desktop configuration:
 
 ```python
 from aw.util import claude_desktop_config
@@ -509,11 +502,10 @@ See [EXTENSION_ROUTING_SUMMARY.md](EXTENSION_ROUTING_SUMMARY.md) for details.
 **Easiest Way - Automatic Configuration:**
 
 ```bash
-# Run the agent - it will automatically configure Claude Desktop!
-python -m aw_agents.agents.download.agent --mcp
+python -m aw_agents.agents.download.agent --install
 ```
 
-The agent automatically adds itself to your Claude Desktop config. Just restart Claude Desktop and you're done!
+This adds the agent to your Claude Desktop config. Restart Claude Desktop and you're done!
 
 **Alternative - Manual Configuration:**
 

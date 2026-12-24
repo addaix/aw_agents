@@ -6,6 +6,9 @@ the AgentBase interface for use with multiple chatbot platforms.
 """
 
 import copy
+import functools
+import json
+import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
@@ -16,8 +19,6 @@ try:
     from .download_core import DownloadEngine
 except ImportError:
     # Support running as a script
-    import sys
-
     sys.path.insert(0, str(Path(__file__).parent.parent.parent))
     from aw_agents.agents.download.download_core import DownloadEngine
 
@@ -315,83 +316,62 @@ def _print_banner():
 
 
 def _run_mcp_server():
-    """Run the MCP server for Claude Desktop."""
+    """
+    Run the MCP server for Claude Desktop.
+
+    Its standard output carries the protocol, so all it has to say goes to standard error.
+    """
+    say = functools.partial(print, file=sys.stderr)
     try:
         from aw_agents.adapters import MCPAdapter
-    except ImportError:
-        print("❌ Error: MCP adapter not available.")
-        print("   Install with: pip install mcp")
+
+        adapter = MCPAdapter(DownloadAgent(), "download-agent")
+    except ImportError as e:
+        say(f"❌ Error: MCP adapter not available ({e}).")
+        say("   Install with: pip install 'aw_agents[mcp]'")
         return 1
 
-    try:
-        from aw.util import claude_desktop_config
-    except ImportError:
-        print("❌ Error: aw package not available.")
-        print("   Install with: pip install aw")
-        return 1
-
-    _print_banner()
-    print("Starting MCP server for Claude Desktop...")
-    print()
-
-    agent = DownloadAgent()
-    adapter = MCPAdapter(agent, "download-agent")
-
-    # Automatically add to Claude Desktop config
-    server_config = {
-        "command": "python",
-        "args": [str(Path(__file__).absolute())],
-    }
-
-    try:
-        mcp = claude_desktop_config()
-        mcp["download"] = server_config
-        print("✓ Automatically added 'download' server to Claude Desktop config!")
-        print()
-    except Exception as e:
-        print(f"⚠️  Warning: Could not automatically update Claude Desktop config: {e}")
-        print()
-        print("   You can manually add this to your config:")
-        print(
-            f"   Location: ~/Library/Application Support/Claude/claude_desktop_config.json"
-        )
-        print()
-        print("   {")
-        print('     "mcpServers": {')
-        print('       "download": {')
-        print('         "command": "python",')
-        print(f'         "args": ["{Path(__file__).absolute()}"]')
-        print("       }")
-        print("     }")
-        print("   }")
-        print()
-
-    # Print instructions
-    print("📋 Next steps:")
-    print()
-    print("1. Restart Claude Desktop")
-    print("   - Completely quit Claude Desktop (not just close)")
-    print("   - Reopen Claude Desktop")
-    print()
-    print("2. You should see the download tools available in Claude")
-    print("   - Try: 'Download this PDF: [URL]'")
-    print()
-    print("3. To remove this server later:")
-    print("   - Use: claude_desktop_config()['download']")
-    print("   - Or manually edit the config file")
-    print()
-    print("🚀 Starting server now...")
-    print("-" * 70)
-    print()
+    say("Download Agent: MCP server, waiting for a client on standard input.")
+    say("To add it to Claude Desktop, run this command once with --install.")
 
     try:
         adapter.run_sync()
     except KeyboardInterrupt:
-        print("\n\n✓ Server stopped")
+        say("\n✓ Server stopped")
         return 0
     except Exception as e:
-        print(f"\n❌ Error running server: {e}")
+        say(f"\n❌ Error running server: {e}")
         return 1
+
+
+def _install_in_claude_desktop():
+    """
+    Add this server to Claude Desktop's settings, or update how it is started.
+
+    Anything else an existing entry says, such as its `env`, stays and is not shown.
+    """
+    entry = {"command": sys.executable, "args": [str(Path(__file__).absolute())]}
+
+    try:
+        from aw.util import claude_desktop_config
+
+        servers = claude_desktop_config()
+        old = servers["download"] if "download" in servers else {}
+        servers["download"] = {**old, **entry}
+    except Exception as e:
+        print(f"Error: could not update Claude Desktop's settings: {e}")
+        print("To do it by hand, add this to claude_desktop_config.json:")
+        print(json.dumps({"mcpServers": {"download": entry}}, indent=2))
+        return 1
+
+    print("Added the 'download' server to Claude Desktop's settings:")
+    print(json.dumps(entry, indent=2))
+    replaced = {k: old[k] for k in entry if k in old and old[k] != entry[k]}
+    if replaced:
+        print("It replaces:")
+        print(json.dumps(replaced, indent=2))
+    print("Now quit Claude Desktop completely and open it again.")
+    print("To remove the server: del claude_desktop_config()['download'] (aw.util)")
 
 
 def _run_api_server(
@@ -481,6 +461,9 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
+  # Add the server to Claude Desktop, which then starts it by itself
+  python -m aw_agents.agents.download.agent --install
+
   # Run MCP server for Claude Desktop (default)
   python -m aw_agents.agents.download.agent
   python -m aw_agents.agents.download.agent --mcp
@@ -494,6 +477,11 @@ Examples:
         """,
     )
 
+    parser.add_argument(
+        "--install",
+        action="store_true",
+        help="Add the MCP server to Claude Desktop's settings, and stop there",
+    )
     parser.add_argument(
         "--mcp", action="store_true", help="Run MCP server for Claude Desktop (default)"
     )
@@ -517,24 +505,21 @@ Examples:
 
     args = parser.parse_args()
 
-    # Default to MCP if neither specified
-    if not args.api and not args.mcp:
-        args.mcp = True
-
-    if args.mcp and args.api:
-        print("❌ Error: Cannot run both MCP and API servers simultaneously")
-        print("   Choose one: --mcp or --api")
+    if args.install + args.mcp + args.api > 1:
+        print("❌ Error: Cannot do more than one of these at a time")
+        print("   Choose one: --install, --mcp or --api")
         return 1
 
-    if args.mcp:
+    # Default to MCP if none specified
+    if args.install:
+        return _install_in_claude_desktop()
+    elif not args.api:
         return _run_mcp_server()
-    elif args.api:
+    else:
         return _run_api_server(
             port=args.port, server_url=args.server_url, host=args.host
         )
 
 
 if __name__ == "__main__":
-    import sys
-
     sys.exit(main())

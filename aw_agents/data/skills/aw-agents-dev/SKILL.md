@@ -19,7 +19,7 @@ metadata:
 | `aw_agents/base.py` | `AgentBase` (the two abstract methods every agent implements), `ToolExecutionResult`, `create_json_schema` |
 | `aw_agents/adapters/mcp.py` | `MCPAdapter`: maps `get_tools()` to MCP tools and `execute_tool` to tool calls; `create_mcp_server_script` |
 | `aw_agents/adapters/openapi.py` | `OpenAPIAdapter`: one FastAPI POST route per tool, the schema from the tool's parameters; `create_api_server_script` |
-| `aw_agents/agents/download/agent.py` | `DownloadAgent` (its three tools) and the `python -m` entry point (`--mcp`, `--api`, `--port`, `--server-url`) |
+| `aw_agents/agents/download/agent.py` | `DownloadAgent` (its three tools) and the `python -m` entry point (`--install`, `--mcp`, `--api`, `--port`, `--server-url`) |
 | `aw_agents/agents/download/download_core.py` | `DownloadEngine`: landing-page detection, GitHub and Hugging Face URL rewriting, extension inference, file naming |
 | `aw_agents/util.py` | `AW_AGENTS_DATA_DIR`, `djoin` |
 | `aw_agents/data/skills/` | the shipped agent skills (this one and `aw-agents`), linked from `.claude/skills/` |

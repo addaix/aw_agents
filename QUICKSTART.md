@@ -42,14 +42,10 @@ The notebook includes comprehensive examples and tests.
 **Easiest Way - Automatic Configuration:**
 
 ```bash
-# The agent automatically configures Claude Desktop!
-python -m aw_agents.agents.download.agent --mcp
+python -m aw_agents.agents.download.agent --install
 ```
 
-That's it! The agent will:
-- Automatically add itself to your Claude Desktop config
-- Start the MCP server
-- Tell you to restart Claude Desktop
+That's it! This adds the agent to your Claude Desktop config. Restart Claude Desktop, and it starts the server by itself.
 
 **Alternative - Manual Setup:**
 
