@@ -108,6 +108,7 @@ def test_the_name_the_server_sends_gives_the_extension_too(
         ('/export.php', 'text/csv', '.csv'),
         ('/export.aspx', 'application/zip', '.zip'),
         ('/list.do', 'application/pdf', '.pdf'),
+        ('/get.xhtml', 'application/zip', '.zip'),
         ('/v1.2', TEXT, '.txt'),
         ('/LICENSE', TEXT, '.txt'),
         ('/get', 'application/pdf', '.pdf'),
@@ -253,6 +254,29 @@ def test_a_router_of_ones_own_has_the_last_word(
     )
     path = download(target, _type(content_type), engine=engine)
     assert path.name == Path(target).stem + extension
+
+
+@pytest.mark.parametrize(
+    'name, content_type, extension',
+    [
+        ('git.1', TEXT, '.txt'),
+        ('LICENSE-2.0', TEXT, '.txt'),
+        ('x.zip.001', 'application/zip', '.zip'),
+    ],
+)
+def test_a_router_of_ones_own_may_add_to_how_a_name_ends(
+    download, tmp_path, name, content_type, extension
+):
+    router = download_core._ExtensionRouter().with_prepended_strategy(
+        lambda ctx: extension
+    )
+    engine = DownloadEngine(default_download_dir=tmp_path, extension_router=router)
+    path = download(f'/{name}', _type(content_type), engine=engine)
+    assert path.name == name + extension
+    asked = DownloadEngine()._generate_filename(
+        f'https://e.org/{name}', explicit_extension=extension
+    )
+    assert asked == name + extension
 
 
 def test_a_router_of_ones_own_gets_the_type_as_it_was_sent(download, tmp_path):

@@ -63,6 +63,7 @@ SERVER_PAGE_EXTENSIONS = {
     ".do",
     ".jsp",
     ".php",
+    ".xhtml",
 }
 
 
@@ -653,6 +654,10 @@ class DownloadEngine:
 
         return url, None
 
+    def _has_default_router(self) -> bool:
+        """Whether no router was given: one that was is a rule of the caller's own."""
+        return self.extension_router is self._default_router
+
     def _detect_extension(
         self,
         url: str,
@@ -666,8 +671,9 @@ class DownloadEngine:
         The extension for what a URL gives, or None when nothing tells.
 
         A router of the caller's own has the last word, unless it answers with a
-        placeholder such as `.bin`. The default one is weighed against the names: a vague type (`VAGUE_CONTENT_TYPES`) gives way to the name of
-        the file, and an address that names no file gives way to the type.
+        placeholder such as `.bin`. The default one is weighed against the names: a vague
+        type (`VAGUE_CONTENT_TYPES`) gives way to the name of the file, and an address
+        that names no file gives way to the type.
 
         >>> engine = DownloadEngine()
         >>> engine._detect_extension('https://e.org/data.csv', 'text/plain')
@@ -689,7 +695,7 @@ class DownloadEngine:
             )
             return _normalize_extension(found)
 
-        is_default = self.extension_router is self._default_router
+        is_default = self._has_default_router()
         if explicit_extension or not is_default:
             routed = route(url)
             if routed:
@@ -775,7 +781,8 @@ class DownloadEngine:
             or ".bin"
         )
         if not name:
-            if _says_less_than(extension, in_address):
+            is_guess = self._has_default_router() and not explicit_extension
+            if is_guess and _says_less_than(extension, in_address):
                 return split(in_address)
             name = _name_stem(in_address) or "download"
 
@@ -829,7 +836,11 @@ class DownloadEngine:
 
         path = Path(filename)
         whole_stem = _name_stem(path.name)
-        if stem == whole_stem and _says_less_than(detected_extension, path.name):
+        if (
+            self._has_default_router()
+            and stem == whole_stem
+            and _says_less_than(detected_extension, path.name)
+        ):
             return filename, None
 
         new_filename = str(path.with_name((stem or whole_stem) + detected_extension))
