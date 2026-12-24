@@ -423,6 +423,9 @@ result = agent.execute_tool("list_downloads", {"pattern": "*.pdf"})
    )
    # Result: ML_Paper.pdf ✓ (not .html despite Content-Type header)
 
+   # A type that says little (text/plain, octet-stream) gives way to the file's name:
+   # .../raw/main/data.csv is saved as .csv, though GitHub serves it as text/plain
+
    # Explicit extension override
    agent.execute_tool(
        "download_content",

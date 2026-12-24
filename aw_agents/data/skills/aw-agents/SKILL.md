@@ -37,7 +37,7 @@ result["path"], result["url"], result["warnings"], result["metadata"]
 engine.download_multiple(urls)  # one result per URL
 ```
 
-What it does for you: detects an HTML landing page and follows the real download link; rewrites GitHub and Hugging Face page URLs to their raw files; infers the extension from the content type when the URL has none; builds the file name from `context`. A file already there is never written over: the new one gets a number (`report_2.pdf`), unless `force_redownload=True`; the same content again returns the file that has it. Read `result["warnings"]`: a landing page it could not resolve is reported there, not raised.
+What it does for you: detects an HTML landing page and follows the real download link; rewrites GitHub and Hugging Face page URLs to their raw files; infers the extension from the content type when the URL has none, and from the file's name when the type says little (`text/plain`); builds the file name from `context`. A file already there is never written over: the new one gets a number (`report_2.pdf`), unless `force_redownload=True`; the same content again returns the file that has it. Read `result["warnings"]`: a landing page it could not resolve is reported there, not raised.
 
 ## Serve the download agent
 
