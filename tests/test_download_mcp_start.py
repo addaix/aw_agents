@@ -73,10 +73,11 @@ def mk_mcp_server(*args, **kwargs):
 
 @pytest.fixture
 def mcp(tmp_path):
-    """A folder with a stand-in for py2mcp, to do without the real one."""
+    """A folder with a stand-in for py2mcp, and none of the `api` extra: a small install."""
     folder = tmp_path / "modules"
     folder.mkdir()
     (folder / "py2mcp.py").write_text(STAND_IN)
+    (folder / "fastapi.py").write_text('raise ImportError("no fastapi here")')
     return folder
 
 
@@ -164,6 +165,7 @@ def test_install_leaves_another_server_of_that_name_alone(home, settings, mcp, e
     [
         ["-m", "aw_agents.agents.download.agent", "--mcp"],
         [r"C:\old\aw_agents\agents\download\agent.py"],
+        ["/x/aw_agents/agents/../agents/download/agent.py"],
     ],
 )
 def test_install_knows_its_own_entry(home, settings, mcp, started_with):

@@ -8,6 +8,7 @@ the AgentBase interface for use with multiple chatbot platforms.
 import copy
 import functools
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -369,7 +370,7 @@ def _starts_this_agent(entry) -> bool:
     """
     args = entry.get("args") if isinstance(entry, dict) else None
     return isinstance(args, list) and any(
-        _THIS_AGENT_RE.fullmatch(str(arg)) for arg in args
+        _THIS_AGENT_RE.fullmatch(os.path.normpath(str(arg))) for arg in args
     )
 
 
@@ -383,7 +384,7 @@ def _install_in_claude_desktop():
     """
     if _mcp_adapter(print) is None:  # Claude Desktop could not start it either
         return 1
-    entry = {"command": sys.executable, "args": [str(Path(__file__).absolute())]}
+    entry = {"command": sys.executable, "args": [os.path.abspath(__file__)]}
 
     try:
         from aw.util import claude_desktop_config
