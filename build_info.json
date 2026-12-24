@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-24T17:42:37Z",
+  "built_at": "2026-12-24T17:47:16Z",
   "package": {
     "name": "aw_agents",
-    "version": "0.1.13",
+    "version": "0.1.14",
     "display_name": "aw_agents",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "539db5c196fde88b3673ba316c0022595483d970",
-    "short_commit": "539db5c",
+    "commit": "770df5be031aa888f67a897d9315044187e5880c",
+    "short_commit": "770df5b",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/aw_agents",
-    "commit_url": "https://github.com/addaix/aw_agents/commit/539db5c196fde88b3673ba316c0022595483d970",
+    "commit_url": "https://github.com/addaix/aw_agents/commit/770df5be031aa888f67a897d9315044187e5880c",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/aw_agents",
-    "sha": "539db5c196fde88b3673ba316c0022595483d970",
+    "sha": "770df5be031aa888f67a897d9315044187e5880c",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51636329841",
-    "run_url": "https://github.com/addaix/aw_agents/actions/runs/51636329841",
+    "run_id": "51637068615",
+    "run_url": "https://github.com/addaix/aw_agents/actions/runs/51637068615",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,14 +60,16 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.13",
-    "relation": "same",
+    "latest": "0.1.15",
+    "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/aw_agents && cd aw_agents\ngit checkout 539db5c196fde88b3673ba316c0022595483d970\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/aw_agents && cd aw_agents\ngit checkout 770df5be031aa888f67a897d9315044187e5880c\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": true,
-    "notes": []
+    "aligned": false,
+    "notes": [
+      "The documented version (0.1.14) is behind the latest release on PyPI (0.1.15): `pip install aw_agents` gives newer code than these docs describe."
+    ]
   }
 }

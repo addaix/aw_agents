@@ -510,16 +510,19 @@
 </span><span id="line-5"><span class="p">)</span>
 </span><span id="line-6"><span class="c1"># Result: ML_Paper.pdf ✓ (not .html despite Content-Type header)</span>
 </span><span id="line-7">
-</span><span id="line-8"><span class="c1"># Explicit extension override</span>
-</span><span id="line-9"><span class="n">agent</span><span class="o">.</span><span class="n">execute_tool</span><span class="p">(</span>
-</span><span id="line-10">    <span class="s2">"download_content"</span><span class="p">,</span>
-</span><span id="line-11">    <span class="p">{</span>
-</span><span id="line-12">        <span class="s2">"url"</span><span class="p">:</span> <span class="s2">"https://example.com/ambiguous_file"</span><span class="p">,</span>
-</span><span id="line-13">        <span class="s2">"context"</span><span class="p">:</span> <span class="s2">"Data"</span><span class="p">,</span>
-</span><span id="line-14">        <span class="s2">"explicit_extension"</span><span class="p">:</span> <span class="s2">"csv"</span><span class="p">,</span>
-</span><span id="line-15">    <span class="p">},</span>
-</span><span id="line-16"><span class="p">)</span>
-</span><span id="line-17"><span class="c1"># Result: Data.csv</span>
+</span><span id="line-8"><span class="c1"># A type that says little (text/plain, octet-stream) gives way to the file's name:</span>
+</span><span id="line-9"><span class="c1"># .../raw/main/data.csv is saved as .csv, though GitHub serves it as text/plain</span>
+</span><span id="line-10">
+</span><span id="line-11"><span class="c1"># Explicit extension override</span>
+</span><span id="line-12"><span class="n">agent</span><span class="o">.</span><span class="n">execute_tool</span><span class="p">(</span>
+</span><span id="line-13">    <span class="s2">"download_content"</span><span class="p">,</span>
+</span><span id="line-14">    <span class="p">{</span>
+</span><span id="line-15">        <span class="s2">"url"</span><span class="p">:</span> <span class="s2">"https://example.com/ambiguous_file"</span><span class="p">,</span>
+</span><span id="line-16">        <span class="s2">"context"</span><span class="p">:</span> <span class="s2">"Data"</span><span class="p">,</span>
+</span><span id="line-17">        <span class="s2">"explicit_extension"</span><span class="p">:</span> <span class="s2">"csv"</span><span class="p">,</span>
+</span><span id="line-18">    <span class="p">},</span>
+</span><span id="line-19"><span class="p">)</span>
+</span><span id="line-20"><span class="c1"># Result: Data.csv</span>
 </span></code></pre></div>
 </div>
 </li>
@@ -857,7 +860,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 17:42 UTC from <a href="https://github.com/addaix/aw_agents/commit/539db5c196fde88b3673ba316c0022595483d970">539db5c</a> (main) · aw_agents 0.1.13 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 17:47 UTC from <a href="https://github.com/addaix/aw_agents/commit/770df5be031aa888f67a897d9315044187e5880c">770df5b</a> (main) · aw_agents 0.1.14 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -921,7 +924,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=8d02545a"></script>
+<script src="_static/documentation_options.js?v=468bc497"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>

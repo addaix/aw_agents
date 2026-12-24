@@ -5,17 +5,19 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-24 17:42 UTC** from commit <a href="https://github.com/addaix/aw_agents/commit/539db5c196fde88b3673ba316c0022595483d970"><code>539db5c</code></a> on branch <code>main</code>, for **aw&#95;agents 0.1.13** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-24 17:47 UTC** from commit <a href="https://github.com/addaix/aw_agents/commit/770df5be031aa888f67a897d9315044187e5880c"><code>770df5b</code></a> on branch <code>main</code>, for **aw&#95;agents 0.1.14** (from <code>pyproject.toml</code>).
 
-:::{note}
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+:::{warning}
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.14) is behind the latest release on PyPI (0.1.15): `pip install aw_agents` gives newer code than these docs describe.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/addaix/aw_agents/commit/539db5c196fde88b3673ba316c0022595483d970"><code>539db5c196fde88b3673ba316c0022595483d970</code></a> |
+| Commit | <a href="https://github.com/addaix/aw_agents/commit/770df5be031aa888f67a897d9315044187e5880c"><code>770df5be031aa888f67a897d9315044187e5880c</code></a> |
 | Branch | <code>main</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -26,9 +28,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 | | |
 |---|---|
 | Repository | <code>addaix/aw&#95;agents</code> |
-| Run | <a href="https://github.com/addaix/aw_agents/actions/runs/51636329841">51636329841</a> |
+| Run | <a href="https://github.com/addaix/aw_agents/actions/runs/51637068615">51637068615</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>539db5c196fde88b3673ba316c0022595483d970</code> (in the history of the built commit) |
+| Event commit | <code>770df5be031aa888f67a897d9315044187e5880c</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -53,13 +55,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/aw_agents/0.1.13/">0.1.13</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/aw_agents/0.1.15/">0.1.15</a>, newer than the documented version (0.1.14).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/aw_agents && cd aw_agents
-git checkout 539db5c196fde88b3673ba316c0022595483d970
+git checkout 770df5be031aa888f67a897d9315044187e5880c
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

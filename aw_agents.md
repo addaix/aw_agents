@@ -1,4 +1,4 @@
-> built 2026-12-24 17:42 UTC from 539db5c (main) · aw_agents 0.1.13. Details: build_info.json
+> built 2026-12-24 17:47 UTC from 770df5b (main) · aw_agents 0.1.14. Details: build_info.json
 
 # index.html.md
 
@@ -431,6 +431,9 @@ result = agent.execute_tool("list_downloads", {"pattern": "*.pdf"})
        {"url": "https://arxiv.org/pdf/2103.00020.pdf", "context": "ML Paper"},
    )
    # Result: ML_Paper.pdf ✓ (not .html despite Content-Type header)
+
+   # A type that says little (text/plain, octet-stream) gives way to the file's name:
+   # .../raw/main/data.csv is saved as .csv, though GitHub serves it as text/plain
 
    # Explicit extension override
    agent.execute_tool(
@@ -1495,7 +1498,7 @@ Download content from a URL with smart handling.
   * **context** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Context about the content (used for filename generation)
   * **download_dir** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path), [`None`](https://docs.python.org/3/builtins/constants.html#None)]) – Directory to download to (default: self.default_download_dir)
   * **filename** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Override automatic filename generation (a name inside
-    the download folder; a subfolder in it must exist)
+    the download folder; a subfolder in it is made when missing)
   * **force_redownload** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Replace a file that already has the name. A new file takes
     its place once it is complete; nothing is written into the old one. By
     default the old file is left, and this one gets a number (`x_2.pdf`)
@@ -1694,7 +1697,7 @@ Download content from a URL with smart handling.
   * **context** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Context about the content (used for filename generation)
   * **download_dir** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path), [`None`](https://docs.python.org/3/builtins/constants.html#None)]) – Directory to download to (default: self.default_download_dir)
   * **filename** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Override automatic filename generation (a name inside
-    the download folder; a subfolder in it must exist)
+    the download folder; a subfolder in it is made when missing)
   * **force_redownload** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Replace a file that already has the name. A new file takes
     its place once it is complete; nothing is written into the old one. By
     default the old file is left, and this one gets a number (`x_2.pdf`)
@@ -1939,16 +1942,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-24 17:42 UTC** from commit 539db5c on branch main, for **aw_agents 0.1.13** (from pyproject.toml).
+This documentation was built on **2026-12-24 17:47 UTC** from commit 770df5b on branch main, for **aw_agents 0.1.14** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.14) is behind the latest release on PyPI (0.1.15): `pip install aw_agents` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 539db5c196fde88b3673ba316c0022595483d970 |
+| Commit              | 770df5be031aa888f67a897d9315044187e5880c |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -1959,9 +1964,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/aw_agents                                                              |
-| Run          | 51636329841                                                                   |
+| Run          | 51637068615                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 539db5c196fde88b3673ba316c0022595483d970 (in the history of the built commit) |
+| Event commit | 770df5be031aa888f67a897d9315044187e5880c (in the history of the built commit) |
 
 ## Tools
 
@@ -1986,13 +1991,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.1.13, the same as the documented version.
+Latest release: 0.1.15, newer than the documented version (0.1.14).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/aw_agents && cd aw_agents
-git checkout 539db5c196fde88b3673ba316c0022595483d970
+git checkout 770df5be031aa888f67a897d9315044187e5880c
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
