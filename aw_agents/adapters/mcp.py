@@ -196,6 +196,7 @@ def create_mcp_server_script(agent_class, server_name: str, output_path: Path):
     else:
         import_module = agent_module
 
+    # as_posix: a backslash of a Windows path starts an escape, in the script and in JSON
     script_content = f'''"""
 MCP Server for {agent_class.__name__}
 
@@ -206,7 +207,7 @@ To use with Claude Desktop, add to your config:
   "mcpServers": {{
     "{server_name}": {{
       "command": "python",
-      "args": ["{output_path.absolute()}"]
+      "args": ["{output_path.absolute().as_posix()}"]
     }}
   }}
 }}
@@ -226,7 +227,7 @@ if __name__ == "__main__":
     main()
 '''
 
-    output_path.write_text(script_content)
+    output_path.write_text(script_content, encoding="utf-8")
     output_path.chmod(0o755)
 
     return output_path
