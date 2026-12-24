@@ -38,7 +38,7 @@ def settings(home):
     return folder / "claude_desktop_config.json"
 
 
-def _run(home, *args, text="", modules=""):
+def _run(home, *args, text="", modules="", encoding="utf-8"):
     """Run the agent with a home of its own; `modules` is a folder to import from first."""
     homes = ("HOME", "APPDATA", "USERPROFILE", "XDG_CONFIG_HOME")
     env = os.environ | {k: str(home) for k in homes}
@@ -48,9 +48,9 @@ def _run(home, *args, text="", modules=""):
     return subprocess.run(
         [sys.executable, "-m", MODULE, *args],
         input=text,
-        env=env | {"PYTHONIOENCODING": "utf-8"},
+        env=env | {"PYTHONIOENCODING": encoding},
         capture_output=True,
-        encoding="utf-8",
+        encoding=encoding,
         timeout=60,
     )
 
@@ -59,32 +59,51 @@ def _servers(settings):
     return json.loads(settings.read_text(encoding="utf-8"))["mcpServers"]
 
 
+STAND_IN = """
+import json
+
+class Server:
+    def run(self):
+        print(json.dumps({"id": json.loads(input())["id"]}))
+
+def mk_mcp_server(*args, **kwargs):
+    return Server()
+"""
+
+
+@pytest.fixture
+def mcp(tmp_path):
+    """A folder with a stand-in for py2mcp, to do without the real one."""
+    folder = tmp_path / "modules"
+    folder.mkdir()
+    (folder / "py2mcp.py").write_text(STAND_IN)
+    return folder
+
+
+@pytest.fixture(params=["stand-in", "py2mcp"])
+def any_mcp(request, mcp):
+    """The stand-in, and py2mcp itself where it is installed."""
+    if request.param == "stand-in":
+        return mcp
+    pytest.importorskip("py2mcp")
+    return ""
+
+
 @pytest.mark.parametrize("args", [(), ("--mcp",)])
 def test_the_server_leaves_the_settings_alone_and_speaks_only_the_protocol(
-    home, settings, args
+    home, settings, any_mcp, args
 ):
-    pytest.importorskip("py2mcp")
     mine = '{"mcpServers": {"download": {"command": "/my/python", "args": ["x.py"]}}}'
     settings.write_text(mine)
-    done = _run(home, *args, text=json.dumps(HELLO) + "\n")
+    done = _run(home, *args, text=json.dumps(HELLO) + "\n", modules=any_mcp)
     assert settings.read_text() == mine
     answers = [json.loads(line) for line in done.stdout.splitlines()]
     assert [a["id"] for a in answers] == [1], done.stderr
 
 
-def test_the_server_makes_no_settings(home, settings):
-    pytest.importorskip("py2mcp")
-    _run(home, "--mcp")
-    assert not settings.exists()
-
-
-@pytest.fixture
-def mcp(tmp_path):
-    """A folder with a stand-in for py2mcp, so that `--install` can be tried without it."""
-    folder = tmp_path / "modules"
-    folder.mkdir()
-    (folder / "py2mcp.py").write_text("def mk_mcp_server(*args, **kwargs):\n    pass\n")
-    return folder
+def test_the_server_makes_no_settings(home, settings, any_mcp):
+    done = _run(home, "--mcp", text=json.dumps(HELLO) + "\n", modules=any_mcp)
+    assert done.stdout and not settings.exists()
 
 
 def test_install_adds_the_server_with_this_python(home, settings, mcp):
@@ -124,6 +143,8 @@ def test_install_updates_its_own_entry_and_shows_nothing_of_it(home, settings, m
     [
         {"command": "npx", "args": ["mcp-remote", "--header", "Bearer secret"]},
         {"type": "http", "url": "https://e.org", "headers": {"A": "secret"}},
+        {"command": "npx", "args": ["server-filesystem", "/home/me/aw_agents_data"]},
+        {"command": "npx", "args": ["mcp-remote", "https://x.org/aw_agents"]},
         {"command": "secret"},
         "secret",
     ],
@@ -134,14 +155,28 @@ def test_install_leaves_another_server_of_that_name_alone(home, settings, mcp, e
     done = _run(home, "--install", modules=mcp)
     assert done.returncode == 1
     assert settings.read_text() == before
-    assert "another server" in done.stdout
+    assert "did not write" in done.stdout
     assert "secret" not in done.stdout + done.stderr
+
+
+@pytest.mark.parametrize(
+    "started_with",
+    [
+        ["-m", "aw_agents.agents.download.agent", "--mcp"],
+        [r"C:\old\aw_agents\agents\download\agent.py"],
+    ],
+)
+def test_install_knows_its_own_entry(home, settings, mcp, started_with):
+    entry = {"command": "python", "args": started_with}
+    settings.write_text(json.dumps({"mcpServers": {"download": entry}}))
+    assert _run(home, "--install", modules=mcp).returncode == 0
+    assert _servers(settings)["download"]["command"] == sys.executable
 
 
 @pytest.mark.parametrize("action", ["--install", "--mcp"])
 def test_without_the_mcp_extra_it_says_what_to_install(home, settings, mcp, action):
     (mcp / "py2mcp.py").write_text('raise ImportError("no py2mcp here")')
-    done = _run(home, action, modules=mcp)
+    done = _run(home, action, modules=mcp, encoding="cp1252")  # which has no "❌"
     assert done.returncode == 1
     assert "aw_agents[mcp]" in done.stdout + done.stderr
     assert not settings.exists()

@@ -8,6 +8,7 @@ the AgentBase interface for use with multiple chatbot platforms.
 import copy
 import functools
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
@@ -350,10 +351,26 @@ def _run_mcp_server():
         return 1
 
 
+# How this module is named on a command line: its file, or the module after `-m`.
+_THIS_AGENT_RE = re.compile(
+    r"(.*[/\\])?aw_agents[/\\]agents[/\\]download[/\\]agent\.py"
+    r"|aw_agents\.agents\.download(\.agent)?"
+)
+
+
 def _starts_this_agent(entry) -> bool:
-    """Whether an entry of Claude Desktop's settings runs a file or a module of this package."""
+    """
+    Whether an entry of Claude Desktop's settings runs this module.
+
+    >>> _starts_this_agent({"args": ["-m", "aw_agents.agents.download.agent"]})
+    True
+    >>> _starts_this_agent({"args": ["server-filesystem", "/home/me/aw_agents_data"]})
+    False
+    """
     args = entry.get("args") if isinstance(entry, dict) else None
-    return isinstance(args, list) and any("aw_agents" in str(arg) for arg in args)
+    return isinstance(args, list) and any(
+        _THIS_AGENT_RE.fullmatch(str(arg)) for arg in args
+    )
 
 
 def _install_in_claude_desktop():
@@ -386,8 +403,8 @@ def _install_in_claude_desktop():
 
     print(f"Claude Desktop's settings: {servers.filepath}")
     if not installed:
-        print("Error: they already have another server named 'download'.")
-        print("Nothing was changed. Rename or remove that one, then run this again.")
+        print("Error: they have a 'download' server that this command did not write.")
+        print("Nothing was changed. To replace it, remove it and run this again.")
         return 1
     print("The 'download' server in them is now started with:")
     print(json.dumps(entry, indent=2))
@@ -476,6 +493,10 @@ def _run_api_server(
 def main():
     """Main entry point for running the agent as a server."""
     import argparse
+
+    for stream in (sys.stdout, sys.stderr):  # not every console can write every sign
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
 
     parser = argparse.ArgumentParser(
         description="Run the Download Agent server",
