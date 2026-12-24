@@ -294,7 +294,7 @@ def create_api_server_script(
     else:
         import_module = agent_module
 
-    script_content = f'''"""
+    script_content = f'''r"""
 FastAPI Server for {agent_class.__name__}
 
 Auto-generated API server script.
