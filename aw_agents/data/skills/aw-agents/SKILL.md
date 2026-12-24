@@ -42,7 +42,8 @@ What it does for you: detects an HTML landing page and follows the real download
 ## Serve the download agent
 
 ```bash
-python -m aw_agents.agents.download.agent            # MCP server for Claude Desktop (default)
+python -m aw_agents.agents.download.agent --install  # add it to Claude Desktop's settings, once
+python -m aw_agents.agents.download.agent            # the MCP server Claude Desktop runs (default)
 python -m aw_agents.agents.download.agent --api --port 8080
 python -m aw_agents.agents.download.agent --api --server-url https://<tunnel>   # ChatGPT needs a public URL
 ```

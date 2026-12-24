@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import re
 import secrets
+import sys
 from collections.abc import Sequence
 from typing import Any, Dict, Optional
 from pathlib import Path
@@ -24,8 +25,9 @@ try:
     FASTAPI_AVAILABLE = True
 except ImportError:
     FASTAPI_AVAILABLE = False
-    print(
-        "Warning: fastapi not installed. Install with: pip install fastapi uvicorn pydantic"
+    print(  # standard output may be an MCP server's, and carry its protocol
+        "Warning: fastapi not installed. Install with: pip install fastapi uvicorn pydantic",
+        file=sys.stderr,
     )
 
 from aw_agents.adapters.json_types import annotation_from_json_type
